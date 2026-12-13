@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PhotoStudio — Retouche photo en ligne</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎨</text></svg>">
+</head>
+<body>
+  <div id="app">
+    <header id="topbar">
+      <div class="logo">🎨 PhotoStudio</div>
+      <div class="menu-group">
+        <button id="btn-new" title="Nouveau projet">Nouveau</button>
+        <button id="btn-open" title="Ouvrir une image">Ouvrir</button>
+        <button id="btn-import-layer" title="Importer comme calque">+ Calque image</button>
+        <button id="btn-save-png" title="Exporter en PNG">PNG</button>
+        <button id="btn-save-jpeg" title="Exporter en JPEG">JPEG</button>
+        <input type="file" id="file-input" accept="image/*" multiple hidden>
+      </div>
+      <div class="menu-group">
+        <button id="btn-undo" title="Annuler (Ctrl+Z)" disabled>↶</button>
+        <button id="btn-redo" title="Rétablir (Ctrl+Y)" disabled>↷</button>
+        <button id="btn-resize" title="Redimensionner l'image">Taille</button>
+      </div>
+      <div class="spacer"></div>
+      <div class="zoom-group">
+        <button id="btn-zoom-out" title="Zoom arrière">−</button>
+        <span id="zoom-label">100%</span>
+        <button id="btn-zoom-in" title="Zoom avant">+</button>
+        <button id="btn-zoom-fit" title="Zoom ajusté">Ajuster</button>
+      </div>
+    </header>
+
+    <div id="toolbar">
+      <button class="tool active" data-tool="move" title="Déplacer le calque (V)">✥</button>
+      <button class="tool" data-tool="pan" title="Naviguer (main, H)">🖐</button>
+      <button class="tool" data-tool="brush" title="Pinceau (B)">🖌</button>
+      <button class="tool" data-tool="eraser" title="Gomme (E)">🧽</button>
+      <button class="tool" data-tool="fill" title="Pot de peinture (G)">🪣</button>
+      <button class="tool" data-tool="eyedropper" title="Pipette (I)">💧</button>
+      <button class="tool" data-tool="text" title="Texte (T)">T</button>
+      <button class="tool" data-tool="line" title="Ligne (L)">／</button>
+      <button class="tool" data-tool="rect" title="Rectangle (R)">▭</button>
+      <button class="tool" data-tool="ellipse" title="Ellipse (O)">◯</button>
+      <button class="tool" data-tool="crop" title="Recadrer (C)">⛶</button>
+    </div>
+
+    <div id="tool-options">
+      <div class="opt-group" data-for="brush,eraser">
+        <label>Taille <input type="range" id="opt-size" min="1" max="200" value="20"> <span id="opt-size-val">20</span>px</label>
+        <label>Opacité <input type="range" id="opt-alpha" min="1" max="100" value="100"> <span id="opt-alpha-val">100</span>%</label>
+        <label>Dureté <input type="range" id="opt-hardness" min="0" max="100" value="80"> <span id="opt-hardness-val">80</span>%</label>
+      </div>
+      <div class="opt-group" data-for="fill">
+        <label>Tolérance <input type="range" id="opt-tolerance" min="0" max="255" value="32"> <span id="opt-tolerance-val">32</span></label>
+      </div>
+      <div class="opt-group" data-for="text">
+        <label>Texte <input type="text" id="opt-text" placeholder="Votre texte…" size="24"></label>
+        <label>Taille <input type="number" id="opt-text-size" min="4" max="512" value="48" style="width:5em"></label>
+        <label>
+          Police
+          <select id="opt-text-font">
+            <option value="Arial">Arial</option>
+            <option value="Georgia">Georgia</option>
+            <option value="Courier New">Courier New</option>
+            <option value="Verdana">Verdana</option>
+            <option value="Times New Roman">Times New Roman</option>
+          </select>
+        </label>
+        <label>Gras <input type="checkbox" id="opt-text-bold" checked></label>
+      </div>
+      <div class="opt-group" data-for="rect,ellipse,line">
+        <label>Contour <input type="range" id="opt-stroke" min="1" max="60" value="4"> <span id="opt-stroke-val">4</span>px</label>
+        <label>Rempli <input type="checkbox" id="opt-filled"></label>
+      </div>
+      <div class="opt-group" data-for="crop">
+        <span class="hint">Tracez une zone sur l'image puis validez avec Entrée (ou annulez avec Échap).</span>
+        <button id="btn-crop-apply" class="primary" hidden>Recadrer</button>
+      </div>
+      <div class="color-group">
+        <label>Couleur <input type="color" id="opt-color" value="#e74c3c"></label>
+      </div>
+    </div>
+
+    <main id="workspace">
+      <div id="canvas-container">
+        <div id="canvas-stage">
+          <canvas id="view"></canvas>
+          <div id="crop-overlay" hidden></div>
+        </div>
+      </div>
+      <div id="statusbar">
+        <span id="status-dims">—</span>
+        <span id="status-pos">—</span>
+        <span id="status-msg"></span>
+      </div>
+    </main>
+
+    <aside id="sidebar">
+      <section id="adjustments">
+        <h2>Ajustements <span class="hint">(calque actif)</span></h2>
+        <label>Luminosité <input type="range" data-adj="brightness" min="0" max="200" value="100"><span class="adj-val" data-val="brightness">100</span></label>
+        <label>Contraste <input type="range" data-adj="contrast" min="0" max="200" value="100"><span class="adj-val" data-val="contrast">100</span></label>
+        <label>Saturation <input type="range" data-adj="saturate" min="0" max="300" value="100"><span class="adj-val" data-val="saturate">100</span></label>
+        <label>Teinte <input type="range" data-adj="hue-rotate" min="0" max="360" value="0"><span class="adj-val" data-val="hue-rotate">0</span>°</label>
+        <label>Flou <input type="range" data-adj="blur" min="0" max="20" value="0"><span class="adj-val" data-val="blur">0</span>px</label>
+        <label>Netteté <input type="range" data-adj="sharpen" min="0" max="100" value="0"><span class="adj-val" data-val="sharpen">0</span></label>
+        <label class="check"><input type="checkbox" data-adj-toggle="grayscale"> Noir &amp; blanc</label>
+        <label class="check"><input type="checkbox" data-adj-toggle="sepia"> Sépia</label>
+        <label class="check"><input type="checkbox" data-adj-toggle="invert"> Négatif</label>
+        <div class="btn-row">
+          <button id="btn-adj-apply" class="primary">Appliquer au calque</button>
+          <button id="btn-adj-reset">Réinitialiser</button>
+        </div>
+        <h2>Filtres rapides</h2>
+        <div class="btn-row wrap" id="filter-presets">
+          <button data-preset="vivid">Vif</button>
+          <button data-preset="soft">Doux</button>
+          <button data-preset="mono">Mono</button>
+          <button data-preset="vintage">Vintage</button>
+          <button data-preset="cold">Froid</button>
+          <button data-preset="warm">Chaud</button>
+          <button data-preset="fade">Délavé</button>
+        </div>
+      </section>
+
+      <section id="layers">
+        <h2>Calques</h2>
+        <div class="btn-row">
+          <button id="btn-layer-add" title="Nouveau calque">+</button>
+          <button id="btn-layer-dup" title="Dupliquer">⧉</button>
+          <button id="btn-layer-del" title="Supprimer">🗑</button>
+          <button id="btn-layer-up" title="Monter">▲</button>
+          <button id="btn-layer-down" title="Descendre">▼</button>
+          <button id="btn-layer-merge" title="Fusionner vers le bas">⤓</button>
+        </div>
+        <ul id="layer-list"></ul>
+        <div id="layer-props">
+          <label>Nom <input type="text" id="layer-name"></label>
+          <label>Opacité <input type="range" id="layer-opacity" min="0" max="100" value="100"><span class="adj-val" id="layer-opacity-val">100</span>%</label>
+          <label>
+            Mode
+            <select id="layer-blend">
+              <option value="source-over">Normal</option>
+              <option value="multiply">Produit</option>
+              <option value="screen">Superposition</option>
+              <option value="overlay">Incrustation</option>
+              <option value="darken">Obscurcir</option>
+              <option value="lighten">Éclaircir</option>
+              <option value="difference">Différence</option>
+              <option value="hue">Teinte</option>
+              <option value="saturation">Saturation</option>
+              <option value="color">Couleur</option>
+              <option value="luminosity">Luminosité</option>
+            </select>
+          </label>
+        </div>
+      </section>
+    </aside>
+
+    <dialog id="dlg-new">
+      <form method="dialog">
+        <h2>Nouveau projet</h2>
+        <label>Largeur <input type="number" id="new-w" min="1" max="8000" value="1200"></label>
+        <label>Hauteur <input type="number" id="new-h" min="1" max="8000" value="800"></label>
+        <label>Fond
+          <select id="new-bg">
+            <option value="transparent">Transparent</option>
+            <option value="white">Blanc</option>
+          </select>
+        </label>
+        <div class="btn-row">
+          <button value="ok" class="primary">Créer</button>
+          <button value="cancel">Annuler</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="dlg-resize">
+      <form method="dialog">
+        <h2>Redimensionner</h2>
+        <label>Largeur <input type="number" id="resize-w" min="1" max="8000"></label>
+        <label>Hauteur <input type="number" id="resize-h" min="1" max="8000"></label>
+        <label class="check"><input type="checkbox" id="resize-lock" checked> Conserver les proportions</label>
+        <div class="btn-row">
+          <button value="ok" class="primary">Appliquer</button>
+          <button value="cancel">Annuler</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div id="drop-hint" hidden>Déposez vos images ici</div>
+  </div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
