@@ -23,27 +23,29 @@ tracker). Les images ne quittent jamais le poste de l'utilisateur.
 ## Structure
 
 ```
-public/            Site statique livré par le conteneur
+public/            Site statique livré par le serveur web
   index.html
   css/style.css
   js/app.js        État du projet, calques, historique, UI
   js/tools.js      Outils pointeur (pinceau, formes, recadrage…)
   js/filters.js    Filtres, netteté (convolution), pot de peinture
-Dockerfile         Image Nginx servant le site
+deploy/            Installation sur le VPS (nginx existant + DuckDNS)
+  install.sh       Script idempotent (site dans /opt/retouche/html)
+  nginx-retouche.conf
+Dockerfile         Image Nginx servant le site (serveur vierge)
 nginx.conf         Configuration Nginx (gzip, cache, en-têtes)
-docker-compose.yml Lancement (port local 8080)
+docker-compose.yml Lancement Docker (port local 8080)
 DEPLOY.md          Guide de déploiement sur VPS Infomaniak
 ```
 
 ## Lancement rapide (local)
 
 ```bash
-docker compose up -d --build
+python3 -m http.server -d public 8080
 # puis http://localhost:8080
 ```
 
-Ou sans Docker : ouvrez `public/index.html` avec n'importe quel serveur statique,
-par ex. `python3 -m http.server -d public 8080`.
+Ou avec Docker : `docker compose up -d --build`.
 
 ## Déploiement sur VPS
 
