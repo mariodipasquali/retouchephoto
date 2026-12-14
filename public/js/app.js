@@ -228,6 +228,9 @@ function newProject(w, h, bg) {
   history = [];
   historyIndex = -1;
   sharpenPreviewCanvas = null;
+  fileHandle = null;
+  lastSave = null;
+  document.title = 'PhotoStudio — Sans titre';
   adjustments = defaultAdjustments();
   syncAdjustmentInputs();
   pushHistory();
@@ -397,6 +400,10 @@ function resolveImportMode(wantsOpen) {
 }
 
 async function loadImageFile(file, mode) {
+  if (file.name.toLowerCase().endsWith('.pproj')) {
+    await loadProjectFile(file, mode);
+    return;
+  }
   let img;
   try {
     img = await decodeImage(file);
@@ -434,6 +441,21 @@ function confirmOpen() {
 
 function exportImage(type) {
   if (!project) return;
+  compositeCanvas(type).toBlob((blob) => {
+    if (!blob) { setStatus('Export impossible.'); return; }
+    downloadBlob(blob, `photostudio-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.${type === 'image/png' ? 'png' : 'jpg'}`);
+    setStatus('Image exportée.');
+  }, type, type === 'image/jpeg' ? 0.92 : undefined);
+}
+
+/* ---------- enregistrement ---------- */
+
+const supportsFS = typeof window.showSaveFilePicker === 'function';
+let fileHandle = null;
+let lastSave = null;
+const FMT_EXT = { pproj: '.pproj', png: '.png', jpeg: '.jpg' };
+
+function compositeCanvas(type) {
   const canvas = document.createElement('canvas');
   canvas.width = project.width;
   canvas.height = project.height;
@@ -450,15 +472,198 @@ function exportImage(type) {
     ctx.drawImage(L.canvas, L.x, L.y);
     ctx.restore();
   }
-  canvas.toBlob((blob) => {
-    if (!blob) { setStatus('Export impossible.'); return; }
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `photostudio-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.${type === 'image/png' ? 'png' : 'jpg'}`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    setStatus('Image exportée.');
-  }, type, type === 'image/jpeg' ? 0.92 : undefined);
+  return canvas;
+}
+
+function toBlob(canvas, type, quality) {
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('export'))), type, quality));
+}
+
+function serializeProject() {
+  return JSON.stringify({
+    app: 'photostudio',
+    version: 1,
+    width: project.width,
+    height: project.height,
+    activeIndex,
+    layers: layers.map((L) => ({
+      name: L.name, x: L.x, y: L.y, opacity: L.opacity, blend: L.blend, visible: L.visible,
+      data: L.canvas.toDataURL('image/png'),
+    })),
+  });
+}
+
+async function projectBlob(format, quality) {
+  if (format === 'pproj') return new Blob([serializeProject()], { type: 'application/json' });
+  const canvas = compositeCanvas(format === 'jpeg' ? 'image/jpeg' : 'image/png');
+  return toBlob(canvas, format === 'jpeg' ? 'image/jpeg' : 'image/png', format === 'jpeg' ? quality / 100 : undefined);
+}
+
+function downloadBlob(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+async function writeBlob(blob, name) {
+  if (fileHandle) {
+    try {
+      const w = await fileHandle.createWritable();
+      await w.write(blob);
+      await w.close();
+      return true;
+    } catch (e) {
+      fileHandle = null;
+    }
+  }
+  downloadBlob(blob, name);
+  return false;
+}
+
+function baseName(name) { return name.replace(/\.[^.]+$/, ''); }
+
+function afterSave(filename, format) {
+  document.title = `PhotoStudio — ${filename}`;
+  setStatus(format === 'pproj' ? `Projet enregistré : ${filename}` : `Image enregistrée : ${filename}`);
+}
+
+async function saveProject() {
+  if (!project) return;
+  if (!fileHandle && !lastSave) { openSaveDialog(); return; }
+  const { name, format, quality } = lastSave;
+  const blob = await projectBlob(format, quality);
+  await writeBlob(blob, name);
+  afterSave(name, format);
+}
+
+async function doSaveAs(name, format, quality) {
+  const clean = baseName(name.trim()) || 'sans-titre';
+  const filename = clean + FMT_EXT[format];
+  const blob = await projectBlob(format, quality);
+  if (supportsFS) {
+    try {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: filename,
+        types: [{
+          description: format === 'pproj' ? 'Projet PhotoStudio' : format === 'png' ? 'Image PNG' : 'Image JPEG',
+          accept: { [format === 'pproj' ? 'application/json' : format === 'png' ? 'image/png' : 'image/jpeg']: [FMT_EXT[format]] },
+        }],
+      });
+      const w = await handle.createWritable();
+      await w.write(blob);
+      await w.close();
+      fileHandle = handle;
+      lastSave = { name: filename, format, quality };
+      afterSave(filename, format);
+      return;
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+      fileHandle = null;
+    }
+  }
+  await writeBlob(blob, filename);
+  lastSave = { name: filename, format, quality };
+  afterSave(filename, format);
+}
+
+function syncQualityRow() {
+  $('save-quality-row').hidden = $('save-format').value !== 'jpeg';
+}
+
+function openSaveDialog() {
+  if (!project) return;
+  $('save-name').value = lastSave ? lastSave.name.replace(/\.[^.]+$/, '') : `photostudio-${new Date().toISOString().slice(0, 10)}`;
+  $('save-format').value = lastSave ? lastSave.format : 'pproj';
+  const q = Math.round(((lastSave && lastSave.quality) || 0.92) * 100);
+  $('save-quality').value = q;
+  $('save-quality-val').textContent = q;
+  syncQualityRow();
+  $('dlg-save').showModal();
+}
+
+$('save-format').addEventListener('change', syncQualityRow);
+$('save-quality').addEventListener('input', () => { $('save-quality-val').textContent = $('save-quality').value; });
+
+$('dlg-save').addEventListener('close', () => {
+  if ($('dlg-save').returnValue !== 'ok') return;
+  doSaveAs($('save-name').value, $('save-format').value, Number($('save-quality').value));
+});
+
+/* ---------- ouverture d'un projet .pproj ---------- */
+
+function loadDataSource(src) {
+  return new Promise((resolve, reject) => {
+    if (typeof src !== 'string' || !src.startsWith('data:')) { reject(new Error('source')); return; }
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('donnée'));
+    img.src = src;
+  });
+}
+
+async function loadProjectFile(file, mode) {
+  let data;
+  try {
+    data = JSON.parse(await file.text());
+  } catch (e) {
+    setStatus(`Projet « ${file.name} » illisible.`);
+    return;
+  }
+  if (!data || data.app !== 'photostudio' || !Array.isArray(data.layers) || !data.layers.length) {
+    setStatus(`Fichier « ${file.name} » : projet PhotoStudio non reconnu.`);
+    return;
+  }
+  const imgs = await Promise.all(data.layers.map((d) => loadDataSource(d.data).catch(() => null)));
+  if (mode === 'layer' && project) {
+    const flat = document.createElement('canvas');
+    flat.width = data.width;
+    flat.height = data.height;
+    const fctx = flat.getContext('2d');
+    data.layers.forEach((d, i) => {
+      const im = imgs[i];
+      if (!im || d.visible === false || d.opacity === 0) return;
+      fctx.save();
+      fctx.globalAlpha = d.opacity ?? 1;
+      fctx.globalCompositeOperation = d.blend || 'source-over';
+      fctx.drawImage(im, d.x || 0, d.y || 0);
+      fctx.restore();
+    });
+    const L = new Layer(project.width, project.height, baseName(file.name));
+    const scale = Math.min(1, project.width / data.width, project.height / data.height);
+    const w = data.width * scale, h = data.height * scale;
+    L.ctx.drawImage(flat, (project.width - w) / 2, (project.height - h) / 2, w, h);
+    layers.push(L);
+    activeIndex = layers.length - 1;
+    pushHistory();
+    syncLayerProps();
+    zoomFit();
+    render();
+    setStatus(`Projet « ${file.name} » importé comme calque.`);
+    return;
+  }
+  newProject(data.width, data.height, 'transparent');
+  layers = [];
+  for (let i = 0; i < data.layers.length; i++) {
+    const d = data.layers[i];
+    const im = imgs[i];
+    const L = new Layer(data.width, data.height, d.name || 'Calque');
+    if (im) L.ctx.drawImage(im, 0, 0);
+    L.x = d.x || 0;
+    L.y = d.y || 0;
+    L.opacity = d.opacity ?? 1;
+    L.blend = d.blend || 'source-over';
+    L.visible = d.visible !== false;
+    layers.push(L);
+  }
+  activeIndex = Math.min(data.activeIndex ?? 0, layers.length - 1);
+  pushHistory();
+  syncLayerProps();
+  updateLayerList();
+  zoomFit();
+  render();
+  setStatus(`Projet « ${file.name} » chargé (${layers.length} calque${layers.length > 1 ? 's' : ''}).`);
 }
 
 /* ---------- misc UI ---------- */
@@ -708,6 +913,8 @@ $('file-input').addEventListener('change', (e) => {
   e.target.value = '';
 });
 
+$('btn-save').addEventListener('click', saveProject);
+$('btn-save-as').addEventListener('click', openSaveDialog);
 $('btn-save-png').addEventListener('click', () => exportImage('image/png'));
 $('btn-save-jpeg').addEventListener('click', () => exportImage('image/jpeg'));
 $('btn-undo').addEventListener('click', undo);
@@ -737,7 +944,7 @@ window.addEventListener('dragend', hideDropHint);
 window.addEventListener('drop', (e) => {
   e.preventDefault();
   hideDropHint();
-  const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/'));
+  const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/') || f.name.toLowerCase().endsWith('.pproj'));
   if (!files.length) return;
   if (!project) loadImageFile(files[0], 'replace');
   else if (files.length === 1) loadImageFile(files[0], resolveImportMode(true));
@@ -761,7 +968,7 @@ document.addEventListener('keydown', (e) => {
     redo();
   } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
     e.preventDefault();
-    exportImage('image/png');
+    e.shiftKey ? openSaveDialog() : saveProject();
   } else if (!e.ctrlKey && !e.metaKey) {
     const map = { v: 'move', h: 'pan', b: 'brush', e: 'eraser', g: 'fill', i: 'eyedropper', t: 'text', l: 'line', r: 'rect', o: 'ellipse', c: 'crop' };
     const tool = map[e.key.toLowerCase()];
