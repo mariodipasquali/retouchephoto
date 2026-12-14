@@ -1,5 +1,5 @@
-import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer } from './filters.js?v=1.0.8';
-import { createToolController } from './tools.js?v=1.0.8';
+import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer } from './filters.js?v=1.0.9';
+import { createToolController } from './tools.js?v=1.0.9';
 
 const $ = (id) => document.getElementById(id);
 const view = $('view');
@@ -375,7 +375,13 @@ function imageDims(im) {
   return { w: im.naturalWidth ?? im.width, h: im.naturalHeight ?? im.height };
 }
 
-async function loadImageFile(file, asLayer) {
+function resolveImportMode(wantsOpen) {
+  if (!project) return 'replace';
+  if (!wantsOpen) return 'layer';
+  return confirmOpen() ? 'replace' : 'layer';
+}
+
+async function loadImageFile(file, mode) {
   let img;
   try {
     img = await decodeImage(file);
@@ -385,7 +391,7 @@ async function loadImageFile(file, asLayer) {
   }
   const { w: iw, h: ih } = imageDims(img);
   const name = file.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Image';
-  if (!project || (!asLayer && confirmOpen())) {
+  if (mode === 'replace' || !project) {
     newProject(iw, ih, 'transparent');
     layers[0].ctx.drawImage(img, 0, 0);
     layers[0].name = name;
@@ -672,9 +678,9 @@ $('btn-import-layer').addEventListener('click', () => { $('file-input').dataset.
 $('file-input').addEventListener('change', (e) => {
   const files = [...e.target.files];
   if (!files.length) return;
-  if ($('file-input').dataset.mode === 'open') loadImageFile(files[0], false);
-  else if (project) files.forEach((f) => loadImageFile(f, true));
-  else loadImageFile(files[0], false);
+  if ($('file-input').dataset.mode === 'open') loadImageFile(files[0], resolveImportMode(true));
+  else if (project) files.forEach((f) => loadImageFile(f, 'layer'));
+  else loadImageFile(files[0], 'replace');
   e.target.value = '';
 });
 
@@ -710,15 +716,16 @@ window.addEventListener('drop', (e) => {
   hideDropHint();
   const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/'));
   if (!files.length) return;
-  if (!project || files.length === 1) loadImageFile(files[0], false);
-  else files.forEach((f) => loadImageFile(f, true));
+  if (!project) loadImageFile(files[0], 'replace');
+  else if (files.length === 1) loadImageFile(files[0], resolveImportMode(true));
+  else files.forEach((f) => loadImageFile(f, 'layer'));
 });
 
 window.addEventListener('paste', (e) => {
   const items = [...(e.clipboardData?.items || [])].filter((i) => i.type.startsWith('image/'));
   if (!items.length) return;
   const file = items[0].getAsFile();
-  if (file) loadImageFile(file, !!project);
+  if (file) loadImageFile(file, project ? 'layer' : 'replace');
 });
 
 document.addEventListener('keydown', (e) => {
