@@ -286,7 +286,7 @@ function syncLayerProps() {
   if (!L) return;
   $('layer-name').value = L.name;
   $('layer-opacity').value = Math.round(L.opacity * 100);
-  $('layer-opacity-val').textContent = Math.round(L.opacity * 100);
+  $('layer-opacity-val').textContent = Math.round(L.opacity * 100) + '%';
   $('layer-blend').value = L.blend;
 }
 
@@ -305,7 +305,8 @@ function addLayer(name) {
 function syncAdjustmentInputs() {
   document.querySelectorAll('#adjustments input[type="range"][data-adj]').forEach((input) => {
     input.value = adjustments[input.dataset.adj];
-    document.querySelector(`.adj-val[data-val="${input.dataset.adj}"]`).textContent = adjustments[input.dataset.adj];
+    const out = document.querySelector(`.adj-val[data-val="${input.dataset.adj}"]`);
+    out.textContent = adjustments[input.dataset.adj] + (out.dataset.unit || '');
   });
   document.querySelectorAll('#adjustments input[type="checkbox"][data-adj-toggle]').forEach((input) => {
     input.checked = !!adjustments[input.dataset.adjToggle];
@@ -539,7 +540,8 @@ document.querySelectorAll('#adjustments input[type="range"][data-adj]').forEach(
   input.addEventListener('input', () => {
     const key = input.dataset.adj;
     adjustments[key] = Number(input.value);
-    document.querySelector(`.adj-val[data-val="${key}"]`).textContent = input.value;
+    const out = document.querySelector(`.adj-val[data-val="${key}"]`);
+    out.textContent = input.value + (out.dataset.unit || '');
     if (key === 'sharpen') scheduleSharpenPreview();
     else render();
   });
@@ -632,7 +634,7 @@ $('layer-opacity').addEventListener('input', (e) => {
   const L = activeLayer();
   if (!L) return;
   L.opacity = Number(e.target.value) / 100;
-  $('layer-opacity-val').textContent = e.target.value;
+  $('layer-opacity-val').textContent = e.target.value + '%';
   render();
 });
 $('layer-opacity').addEventListener('change', pushHistory);
