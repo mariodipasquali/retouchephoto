@@ -12,6 +12,12 @@ export function createToolController(deps) {
   let shapePreview = null;
   let cropRect = null;
   let onCropChange = () => {};
+  let selection = null;
+  let selDrag = null;
+  let lassoPoints = null;
+  let cloneSource = null;
+  let cloneOffset = null;
+  let cloneSnapshot = null;
 
   function activeLayer() { return deps.getActiveLayer(); }
   function opts() { return deps.getOptions(); }
@@ -27,7 +33,8 @@ export function createToolController(deps) {
   }
 
   function stamp(ctx, x, y) {
-    const { color, size, alpha, hardness } = opts();
+    const { color, size, alpha } = opts();
+    const hardness = tool === 'pencil' ? 100 : opts().hardness;
     const r = Math.max(size / 2, 0.5);
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -50,10 +57,34 @@ export function createToolController(deps) {
     ctx.restore();
   }
 
+  function applySelClip(ctx, o) {
+    if (!selection) return false;
+    ctx.save();
+    ctx.translate(-o.x, -o.y);
+    ctx.clip(selection.path);
+    ctx.translate(o.x, o.y);
+    return true;
+  }
+
+  function maskCanvas(src, o, keepInside) {
+    const c = document.createElement('canvas');
+    c.width = src.width;
+    c.height = src.height;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(src, 0, 0);
+    ctx.globalCompositeOperation = keepInside ? 'destination-in' : 'destination-out';
+    ctx.save();
+    ctx.translate(-o.x, -o.y);
+    ctx.fill(selection.path);
+    ctx.restore();
+    return c;
+  }
+
   function strokeTo(p) {
     const ctx = activeLayer().ctx;
     const o = offset();
     const q = { x: p.x - o.x, y: p.y - o.y };
+    const clipped = applySelClip(ctx, o);
     if (!last) {
       stamp(ctx, q.x, q.y);
     } else {
@@ -64,7 +95,97 @@ export function createToolController(deps) {
         stamp(ctx, last.x + (q.x - last.x) * i / n, last.y + (q.y - last.y) * i / n);
       }
     }
+    if (clipped) ctx.restore();
     last = q;
+    deps.render();
+  }
+
+  function cloneStamp(p) {
+    const L = activeLayer();
+    const ctx = L.ctx;
+    const o = offset();
+    const { size, alpha } = opts();
+    const r = Math.max(size / 2, 0.5);
+    const clipped = applySelClip(ctx, o);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.beginPath();
+    ctx.arc(p.x - o.x, p.y - o.y, r, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.drawImage(cloneSnapshot, cloneOffset.dx, cloneOffset.dy);
+    ctx.restore();
+    if (clipped) ctx.restore();
+  }
+
+  function finishSelection() {
+    const path = new Path2D();
+    if (tool === 'marquee' && selDrag) {
+      const x = Math.min(selDrag.x0, selDrag.x1), y = Math.min(selDrag.y0, selDrag.y1);
+      const w = Math.abs(selDrag.x1 - selDrag.x0), h = Math.abs(selDrag.y1 - selDrag.y0);
+      if (w >= 2 && h >= 2) {
+        path.rect(x, y, w, h);
+        selection = { path, type: 'rect' };
+      }
+    } else if (tool === 'lasso' && lassoPoints && lassoPoints.length > 2) {
+      path.moveTo(lassoPoints[0].x, lassoPoints[0].y);
+      for (let i = 1; i < lassoPoints.length; i++) path.lineTo(lassoPoints[i].x, lassoPoints[i].y);
+      path.closePath();
+      selection = { path, type: 'lasso' };
+    }
+    selDrag = null;
+    lassoPoints = null;
+    deps.render();
+    if (selection) deps.setStatus('Sélection active : Suppr efface, Ctrl+D désélectionne.');
+  }
+
+  function deleteSelection() {
+    if (!selection) return;
+    const L = activeLayer();
+    if (!L) return;
+    const o = offset();
+    const ctx = L.ctx;
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.translate(-o.x, -o.y);
+    ctx.fill(selection.path);
+    ctx.restore();
+    deps.pushHistory();
+    deps.render();
+  }
+
+  function clearSelection() {
+    if (!selection) return;
+    selection = null;
+    deps.render();
+  }
+
+  function makeGradient(ctx, s, o) {
+    const { color, gradientType, gradientTo } = opts();
+    const endColor = gradientTo === 'white' ? '#ffffff' : gradientTo === 'black' ? '#000000' : hexToRgba(color, 0);
+    const x0 = s.x0 - o.x, y0 = s.y0 - o.y, x1 = s.x1 - o.x, y1 = s.y1 - o.y;
+    const g = gradientType === 'radial'
+      ? ctx.createRadialGradient(x0, y0, 0, x0, y0, Math.max(Math.hypot(x1 - x0, y1 - y0), 1))
+      : ctx.createLinearGradient(x0, y0, x1, y1);
+    g.addColorStop(0, color);
+    g.addColorStop(1, endColor);
+    return g;
+  }
+
+  function bakeGradient() {
+    const L = activeLayer();
+    if (L && shapePreview && shapePreview.type === 'gradient') {
+      const ctx = L.ctx;
+      const o = offset();
+      const clipped = applySelClip(ctx, o);
+      ctx.save();
+      ctx.globalAlpha = opts().alpha;
+      ctx.fillStyle = makeGradient(ctx, shapePreview, o);
+      ctx.fillRect(0, 0, L.canvas.width, L.canvas.height);
+      ctx.restore();
+      if (clipped) ctx.restore();
+      deps.pushHistory();
+    }
+    shapePreview = null;
     deps.render();
   }
 
@@ -83,13 +204,47 @@ export function createToolController(deps) {
     start = p;
     last = null;
 
-    if (tool === 'brush' || tool === 'eraser') {
+    if (tool === 'brush' || tool === 'eraser' || tool === 'pencil') {
       strokeTo(p);
+    } else if (tool === 'clone') {
+      if (e.altKey) {
+        cloneSource = { x: p.x, y: p.y };
+        cloneOffset = null;
+        deps.setStatus('Source du tampon définie : peignez pour cloner.');
+        dragging = false;
+        return;
+      }
+      if (!cloneSource) { deps.setStatus('Définissez d\'abord la source : Alt+clic.'); dragging = false; return; }
+      if (!cloneOffset) cloneOffset = { dx: p.x - cloneSource.x, dy: p.y - cloneSource.y };
+      cloneSnapshot = document.createElement('canvas');
+      cloneSnapshot.width = L.canvas.width;
+      cloneSnapshot.height = L.canvas.height;
+      cloneSnapshot.getContext('2d').drawImage(L.canvas, 0, 0);
+      cloneStamp(p);
+    } else if (tool === 'marquee' || tool === 'lasso') {
+      selDrag = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
+      lassoPoints = [p];
+    } else if (tool === 'gradient') {
+      shapePreview = { type: 'gradient', x0: p.x, y0: p.y, x1: p.x, y1: p.y };
     } else if (tool === 'move') {
       layerOrigin = { x: L.x, y: L.y };
     } else if (tool === 'fill') {
       const o = offset();
+      const snap = document.createElement('canvas');
+      snap.width = L.canvas.width;
+      snap.height = L.canvas.height;
+      snap.getContext('2d').drawImage(L.canvas, 0, 0);
       if (floodFill(L.ctx, p.x - o.x, p.y - o.y, opts().color, opts().tolerance)) {
+        if (selection) {
+          const inside = maskCanvas(L.canvas, o, true);
+          const outside = maskCanvas(snap, o, false);
+          L.ctx.save();
+          L.ctx.globalCompositeOperation = 'copy';
+          L.ctx.drawImage(outside, 0, 0);
+          L.ctx.globalCompositeOperation = 'source-over';
+          L.ctx.drawImage(inside, 0, 0);
+          L.ctx.restore();
+        }
         deps.render();
         deps.pushHistory();
       }
@@ -115,8 +270,28 @@ export function createToolController(deps) {
       start = { x: e.clientX, y: e.clientY };
       return;
     }
-    if (tool === 'brush' || tool === 'eraser') {
+    if (tool === 'brush' || tool === 'eraser' || tool === 'pencil') {
       strokeTo(p);
+    } else if (tool === 'clone') {
+      if (e.altKey) {
+        cloneSource = { x: p.x, y: p.y };
+        cloneOffset = null;
+        deps.setStatus('Source du tampon définie : peignez pour cloner.');
+        dragging = false;
+        return;
+      }
+      if (!cloneSource) { deps.setStatus('Définissez d\'abord la source : Alt+clic.'); dragging = false; return; }
+      if (!cloneOffset) cloneOffset = { dx: p.x - cloneSource.x, dy: p.y - cloneSource.y };
+      cloneSnapshot = document.createElement('canvas');
+      cloneSnapshot.width = L.canvas.width;
+      cloneSnapshot.height = L.canvas.height;
+      cloneSnapshot.getContext('2d').drawImage(L.canvas, 0, 0);
+      cloneStamp(p);
+    } else if (tool === 'marquee' || tool === 'lasso') {
+      selDrag = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
+      lassoPoints = [p];
+    } else if (tool === 'gradient') {
+      shapePreview = { type: 'gradient', x0: p.x, y0: p.y, x1: p.x, y1: p.y };
     } else if (tool === 'move') {
       const L = activeLayer();
       L.x = layerOrigin.x + Math.round(p.x - start.x);
@@ -146,11 +321,15 @@ export function createToolController(deps) {
   function onUp() {
     if (!dragging) return;
     dragging = false;
-    if (tool === 'brush' || tool === 'eraser' || tool === 'move') {
+    if (tool === 'brush' || tool === 'eraser' || tool === 'pencil' || tool === 'clone' || tool === 'move') {
       deps.pushHistory();
       deps.render();
     } else if (tool === 'line' || tool === 'rect' || tool === 'ellipse') {
       bakeShape();
+    } else if (tool === 'marquee' || tool === 'lasso') {
+      finishSelection();
+    } else if (tool === 'gradient') {
+      bakeGradient();
     }
   }
 
@@ -241,16 +420,29 @@ export function createToolController(deps) {
   window.addEventListener('pointerup', onUp);
   view.addEventListener('dblclick', () => { if (tool === 'crop') applyCrop(); });
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (tool === 'crop') cancelCrop();
+      else if (tool === 'marquee' || tool === 'lasso') {
+        selDrag = null;
+        lassoPoints = null;
+        deps.render();
+      }
+      return;
+    }
     if (tool !== 'crop') return;
     if (e.key === 'Enter') { e.preventDefault(); applyCrop(); }
-    if (e.key === 'Escape') cancelCrop();
   });
 
   return {
     setTool(name) {
       if (tool === 'crop' && name !== 'crop') cancelCrop();
-      if ((tool === 'line' || tool === 'rect' || tool === 'ellipse') && shapePreview) {
+      if ((tool === 'line' || tool === 'rect' || tool === 'ellipse' || tool === 'gradient') && shapePreview) {
         shapePreview = null;
+        deps.render();
+      }
+      if ((tool === 'marquee' || tool === 'lasso') && (selDrag || lassoPoints)) {
+        selDrag = null;
+        lassoPoints = null;
         deps.render();
       }
       tool = name;
@@ -264,5 +456,9 @@ export function createToolController(deps) {
     getShapePreview: () => shapePreview,
     setCropCallback(fn) { onCropChange = fn; },
     isPanning: () => dragging && tool === 'pan',
+    getSelection: () => selection,
+    hasSelection: () => !!selection,
+    clearSelection,
+    deleteSelection,
   };
 }

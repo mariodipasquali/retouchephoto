@@ -23,6 +23,11 @@ tracker). Les images ne quittent jamais le poste de l'utilisateur.
 - **Export rapide** : boutons PNG (transparence) / JPEG (fond blanc).
 - **Boîte à outils** : dock à gauche (icônes + raccourcis) avec, sous les outils,
   le panneau d'options de l'outil actif (taille, opacité, dureté, couleurs…).
+- **Outils de retouche** : pinceau, crayon (trait dur), gomme, pot de peinture,
+  tampon de clonage (Alt+clic pour la source), dégradé (linéaire ou radial,
+  vers transparent/blanc/noir), pipette, texte, formes, recadrage.
+- **Sélections** : rectangulaire ou lasso ; elles limitent pinceau, gomme, pot,
+  tampon et dégradé ; Suppr efface la zone, Ctrl+D désélectionne.
 - **Zoom** : boutons, molette (ancre sous le curseur), ajustement à la fenêtre.
 
 ## Structure
@@ -61,10 +66,12 @@ HTTPS Let's Encrypt et pare-feu.
 
 | Raccourci | Action |
 |---|---|
-| V / H / B / E / G / I / T / L / R / O / C | Outils (déplacer, main, pinceau, gomme, pot, pipette, texte, ligne, rectangle, ellipse, recadrer) |
+| V / H / B / N / E / S / G / U / I / T / L / R / O / M / F / C | Outils (déplacer, main, pinceau, crayon, gomme, tampon, pot, dégradé, pipette, texte, ligne, rectangle, ellipse, sélection rect., lasso, recadrer) |
 | Ctrl+Z / Ctrl+Shift+Z ou Ctrl+Y | Annuler / rétablir |
 | Ctrl+S | Enregistrer (même nom et format qu'à l'enregistrement précédent) |
 | Ctrl+Maj+S | Enregistrer sous… (nom, format, qualité JPEG) |
 | Ctrl+V | Coller une image comme calque |
 | Entrée / Échap (outil recadrage) | Valider / annuler le recadrage |
 | Molette (ou Ctrl+molette) | Zoom avant/arrière, ancré sous le curseur |
+| Suppr (sélection active) | Effacer le contenu de la sélection |
+| Ctrl+D | Désélectionner |
