@@ -1,5 +1,5 @@
-import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer } from './filters.js?v=1.0.3';
-import { createToolController } from './tools.js?v=1.0.3';
+import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer } from './filters.js?v=1.0.4';
+import { createToolController } from './tools.js?v=1.0.4';
 
 const $ = (id) => document.getElementById(id);
 const view = $('view');
@@ -661,13 +661,13 @@ container.addEventListener('wheel', (e) => {
 let dropHintTimer = null;
 const hideDropHint = () => {
   clearTimeout(dropHintTimer);
-  dropHintTimer = setTimeout(() => { $('drop-hint').hidden = true; }, 150);
+  $('drop-hint').hidden = true;
 };
 window.addEventListener('dragover', (e) => {
   e.preventDefault();
   $('drop-hint').hidden = false;
   clearTimeout(dropHintTimer);
-  dropHintTimer = setTimeout(() => { $('drop-hint').hidden = true; }, 150);
+  dropHintTimer = setTimeout(hideDropHint, 800);
 });
 window.addEventListener('dragleave', hideDropHint);
 window.addEventListener('dragend', hideDropHint);
