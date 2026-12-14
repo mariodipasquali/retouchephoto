@@ -18,7 +18,7 @@ tracker). Les images ne quittent jamais le poste de l'utilisateur.
 - **Import** : boîte de dialogue, glisser-déposer, copier-coller (Ctrl+V),
   import comme calque.
 - **Export** : PNG (transparence) ou JPEG (fond blanc), Ctrl+S.
-- **Zoom** : boutons, Ctrl+molette, ajustement à la fenêtre.
+- **Zoom** : boutons, molette (ancre sous le curseur), ajustement à la fenêtre.
 
 ## Structure
 
@@ -61,4 +61,4 @@ HTTPS Let's Encrypt et pare-feu.
 | Ctrl+S | Exporter en PNG |
 | Ctrl+V | Coller une image comme calque |
 | Entrée / Échap (outil recadrage) | Valider / annuler le recadrage |
-| Ctrl+molette | Zoom |
+| Molette (ou Ctrl+molette) | Zoom avant/arrière, ancré sous le curseur |
