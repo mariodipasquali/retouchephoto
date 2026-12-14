@@ -1,5 +1,5 @@
-import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer } from './filters.js?v=1.0.6';
-import { createToolController } from './tools.js?v=1.0.6';
+import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer } from './filters.js?v=1.0.7';
+import { createToolController } from './tools.js?v=1.0.7';
 
 const $ = (id) => document.getElementById(id);
 const view = $('view');
@@ -368,6 +368,7 @@ function loadImageFile(file, asLayer) {
       pushHistory();
       syncLayerProps();
     }
+    zoomFit();
     render();
     setStatus(`Image « ${file.name} » chargée.`);
   };
