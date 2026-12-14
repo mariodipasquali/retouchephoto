@@ -1,5 +1,5 @@
-import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer } from './filters.js?v=1.0.5';
-import { createToolController } from './tools.js?v=1.0.5';
+import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer } from './filters.js?v=1.0.6';
+import { createToolController } from './tools.js?v=1.0.6';
 
 const $ = (id) => document.getElementById(id);
 const view = $('view');
@@ -367,8 +367,8 @@ function loadImageFile(file, asLayer) {
       activeIndex = layers.length - 1;
       pushHistory();
       syncLayerProps();
-      render();
     }
+    render();
     setStatus(`Image « ${file.name} » chargée.`);
   };
   img.src = url;
@@ -677,8 +677,8 @@ window.addEventListener('drop', (e) => {
   hideDropHint();
   const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/'));
   if (!files.length) return;
-  if (project) files.forEach((f) => loadImageFile(f, true));
-  else loadImageFile(files[0], false);
+  if (!project || files.length === 1) loadImageFile(files[0], false);
+  else files.forEach((f) => loadImageFile(f, true));
 });
 
 window.addEventListener('paste', (e) => {
