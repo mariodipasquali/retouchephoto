@@ -1,5 +1,5 @@
-import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer } from './filters.js?v=1.0.4';
-import { createToolController } from './tools.js?v=1.0.4';
+import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer } from './filters.js?v=1.0.5';
+import { createToolController } from './tools.js?v=1.0.5';
 
 const $ = (id) => document.getElementById(id);
 const view = $('view');
@@ -367,6 +367,7 @@ function loadImageFile(file, asLayer) {
       activeIndex = layers.length - 1;
       pushHistory();
       syncLayerProps();
+      render();
     }
     setStatus(`Image « ${file.name} » chargée.`);
   };
