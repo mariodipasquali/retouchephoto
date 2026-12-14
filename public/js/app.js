@@ -690,12 +690,19 @@ function setStatus(msg) {
   setStatus._t = setTimeout(() => { $('status-msg').textContent = ''; }, 5000);
 }
 
+const TOOL_LABELS = {
+  move: 'Déplacer le calque', pan: 'Naviguer', brush: 'Pinceau', eraser: 'Gomme',
+  fill: 'Pot de peinture', eyedropper: 'Pipette', text: 'Texte', line: 'Ligne',
+  rect: 'Rectangle', ellipse: 'Ellipse', crop: 'Recadrage',
+};
+
 function updateOptGroups() {
   const tool = tools.getTool();
   document.querySelectorAll('.opt-group').forEach((g) => {
     const names = g.dataset.for.split(',');
     g.classList.toggle('show', names.includes(tool));
   });
+  $('opt-title').textContent = `Options — ${TOOL_LABELS[tool] || tool}`;
 }
 
 function pickColor(x, y) {

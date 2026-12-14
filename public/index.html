@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PhotoStudio — Retouche photo en ligne</title>
-  <link rel="stylesheet" href="css/style.css?v=1.0.17">
+  <link rel="stylesheet" href="css/style.css?v=1.0.18">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎨</text></svg>">
 </head>
 <body>
@@ -35,6 +35,7 @@
       </div>
     </header>
 
+    <div id="dock">
     <div id="toolbar">
       <button class="tool active" data-tool="move" title="Déplacer le calque (V)">✥</button>
       <button class="tool" data-tool="pan" title="Naviguer (main, H)">🖐</button>
@@ -50,6 +51,7 @@
     </div>
 
     <div id="tool-options">
+      <h2 id="opt-title">Options</h2>
       <div class="opt-group" data-for="brush,eraser">
         <label>Taille <input type="range" id="opt-size" min="1" max="200" value="20"> <span id="opt-size-val">20</span>px</label>
         <label>Opacité <input type="range" id="opt-alpha" min="1" max="100" value="100"> <span id="opt-alpha-val">100</span>%</label>
@@ -81,9 +83,16 @@
         <span class="hint">Tracez une zone sur l'image puis validez avec Entrée (ou annulez avec Échap).</span>
         <button id="btn-crop-apply" class="primary" hidden>Recadrer</button>
       </div>
+      <div class="opt-group" data-for="move,pan">
+        <span class="hint">Cliquez et faites glisser sur l'image.</span>
+      </div>
+      <div class="opt-group" data-for="eyedropper">
+        <span class="hint">Cliquez sur l'image pour prélever la couleur.</span>
+      </div>
       <div class="color-group">
         <label>Couleur <input type="color" id="opt-color" value="#e74c3c"></label>
       </div>
+    </div>
     </div>
 
     <main id="workspace">
@@ -214,6 +223,6 @@
 
     <div id="drop-hint" hidden>Déposez vos images ici</div>
   </div>
-  <script type="module" src="js/app.js?v=1.0.17"></script>
+  <script type="module" src="js/app.js?v=1.0.18"></script>
 </body>
 </html>

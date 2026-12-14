@@ -26,10 +26,9 @@ body {
   height: 100vh;
   grid-template-areas:
     "top top top"
-    "bar opts side"
-    "work work side";
-  grid-template-columns: 48px 1fr 280px;
-  grid-template-rows: 42px 40px 1fr;
+    "dock work side";
+  grid-template-columns: 244px 1fr 280px;
+  grid-template-rows: 42px 1fr;
 }
 
 button {
@@ -72,38 +71,55 @@ input[type="color"] { padding: 1px; width: 36px; height: 26px; }
 .spacer { flex: 1; }
 #zoom-label { min-width: 48px; text-align: center; color: var(--text-dim); }
 
-/* ---------- toolbar ---------- */
-#toolbar {
-  grid-area: bar;
+/* ---------- boîte à outils (dock gauche) ---------- */
+#dock {
+  grid-area: dock;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 8px 6px;
+  min-height: 0;
   background: var(--bg-panel);
   border-right: 1px solid var(--border);
 }
+#toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+}
 .tool {
-  width: 100%;
-  padding: 6px 0;
-  font-size: 15px;
+  flex: 1 0 21%;
+  aspect-ratio: 1;
+  padding: 2px;
+  font-size: 17px;
+  line-height: 1;
 }
 .tool.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 
-/* ---------- tool options ---------- */
+/* ---------- options de l'outil ---------- */
 #tool-options {
-  grid-area: opts;
+  flex: 1;
+  min-height: 0;
   display: flex;
-  align-items: center;
-  gap: 18px;
-  padding: 0 12px;
-  background: var(--bg-panel);
-  border-bottom: 1px solid var(--border);
-  overflow-x: auto;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  overflow-y: auto;
 }
-.opt-group { display: none; gap: 14px; align-items: center; }
-.opt-group.show { display: flex; gap: 14px; }
-.opt-group label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-.color-group { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+#opt-title {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--text-dim);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 6px;
+}
+.opt-group { display: none; flex-direction: column; gap: 8px; }
+.opt-group.show { display: flex; }
+.opt-group label { display: flex; align-items: center; gap: 8px; }
+.opt-group label input[type="range"] { flex: 1; min-width: 0; }
+.opt-group label span { min-width: 52px; text-align: right; color: var(--text-dim); }
+.color-group { display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border); }
 .hint { color: var(--text-dim); font-size: 12px; }
 
 /* ---------- workspace ---------- */
