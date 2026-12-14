@@ -658,12 +658,22 @@ container.addEventListener('wheel', (e) => {
   setZoom(e.deltaY < 0 ? zoom * 1.15 : zoom / 1.15, { x: e.clientX, y: e.clientY });
 }, { passive: false });
 
-window.addEventListener('dragover', (e) => { e.preventDefault(); $('drop-hint').hidden = false; });
-window.addEventListener('dragleave', () => { $('drop-hint').hidden = true; });
-window.addEventListener('dragend', () => { $('drop-hint').hidden = true; });
+let dropHintTimer = null;
+const hideDropHint = () => {
+  clearTimeout(dropHintTimer);
+  dropHintTimer = setTimeout(() => { $('drop-hint').hidden = true; }, 150);
+};
+window.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  $('drop-hint').hidden = false;
+  clearTimeout(dropHintTimer);
+  dropHintTimer = setTimeout(() => { $('drop-hint').hidden = true; }, 150);
+});
+window.addEventListener('dragleave', hideDropHint);
+window.addEventListener('dragend', hideDropHint);
 window.addEventListener('drop', (e) => {
   e.preventDefault();
-  $('drop-hint').hidden = true;
+  hideDropHint();
   const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/'));
   if (!files.length) return;
   if (project) files.forEach((f) => loadImageFile(f, true));
