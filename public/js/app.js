@@ -1,5 +1,5 @@
-import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer } from './filters.js?v=1.0.7';
-import { createToolController } from './tools.js?v=1.0.7';
+import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer } from './filters.js?v=1.0.8';
+import { createToolController } from './tools.js?v=1.0.8';
 
 const $ = (id) => document.getElementById(id);
 const view = $('view');
@@ -346,33 +346,65 @@ function applyAdjustments() {
 
 /* ---------- import / export ---------- */
 
-function loadImageFile(file, asLayer) {
-  const url = URL.createObjectURL(file);
-  const img = new Image();
-  img.onload = () => {
-    URL.revokeObjectURL(url);
-    const name = file.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Image';
-    if (!project || (!asLayer && confirmOpen())) {
-      newProject(img.naturalWidth, img.naturalHeight, 'transparent');
-      layers[0].ctx.drawImage(img, 0, 0);
-      layers[0].name = name;
-      pushHistory();
-      syncLayerProps();
-    } else {
-      const L = new Layer(project.width, project.height, name);
-      const scale = Math.min(1, project.width / img.naturalWidth, project.height / img.naturalHeight);
-      const w = img.naturalWidth * scale, h = img.naturalHeight * scale;
-      L.ctx.drawImage(img, (project.width - w) / 2, (project.height - h) / 2, w, h);
-      layers.push(L);
-      activeIndex = layers.length - 1;
-      pushHistory();
-      syncLayerProps();
+async function decodeImage(file) {
+  if (typeof createImageBitmap === 'function') {
+    try {
+      return await createImageBitmap(file, { imageOrientation: 'from-image' });
+    } catch (e) {
+      try {
+        return await createImageBitmap(file);
+      } catch (e2) { /* repli sur <img> */ }
     }
-    zoomFit();
-    render();
-    setStatus(`Image « ${file.name} » chargée.`);
-  };
-  img.src = url;
+  }
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(img);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('image illisible'));
+    };
+    img.src = url;
+  });
+}
+
+function imageDims(im) {
+  return { w: im.naturalWidth ?? im.width, h: im.naturalHeight ?? im.height };
+}
+
+async function loadImageFile(file, asLayer) {
+  let img;
+  try {
+    img = await decodeImage(file);
+  } catch (e) {
+    setStatus(`Image « ${file.name} » illisible.`);
+    return;
+  }
+  const { w: iw, h: ih } = imageDims(img);
+  const name = file.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Image';
+  if (!project || (!asLayer && confirmOpen())) {
+    newProject(iw, ih, 'transparent');
+    layers[0].ctx.drawImage(img, 0, 0);
+    layers[0].name = name;
+    pushHistory();
+    syncLayerProps();
+  } else {
+    const L = new Layer(project.width, project.height, name);
+    const scale = Math.min(1, project.width / iw, project.height / ih);
+    const w = iw * scale, h = ih * scale;
+    L.ctx.drawImage(img, (project.width - w) / 2, (project.height - h) / 2, w, h);
+    layers.push(L);
+    activeIndex = layers.length - 1;
+    pushHistory();
+    syncLayerProps();
+  }
+  if (typeof img.close === 'function') img.close();
+  zoomFit();
+  render();
+  setStatus(`Image « ${file.name} » chargée (${iw} × ${ih} px).`);
 }
 
 function confirmOpen() {
