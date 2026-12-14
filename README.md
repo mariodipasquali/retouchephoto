@@ -17,7 +17,10 @@ tracker). Les images ne quittent jamais le poste de l'utilisateur.
 - **Historique** : annuler/rétablir (Ctrl+Z / Ctrl+Y, jusqu'à 40 états).
 - **Import** : boîte de dialogue, glisser-déposer, copier-coller (Ctrl+V),
   import comme calque.
-- **Export** : PNG (transparence) ou JPEG (fond blanc), Ctrl+S.
+- **Enregistrement** : Enregistrer (Ctrl+S) et Enregistrer sous… (Ctrl+Maj+S) en
+  PNG, JPEG (qualité réglable) ou projet natif `.pproj` (calques, positions,
+  opacités et modes de fusion conservés, réouvrable via Ouvrir).
+- **Export rapide** : boutons PNG (transparence) / JPEG (fond blanc).
 - **Zoom** : boutons, molette (ancre sous le curseur), ajustement à la fenêtre.
 
 ## Structure
@@ -58,7 +61,8 @@ HTTPS Let's Encrypt et pare-feu.
 |---|---|
 | V / H / B / E / G / I / T / L / R / O / C | Outils (déplacer, main, pinceau, gomme, pot, pipette, texte, ligne, rectangle, ellipse, recadrer) |
 | Ctrl+Z / Ctrl+Shift+Z ou Ctrl+Y | Annuler / rétablir |
-| Ctrl+S | Exporter en PNG |
+| Ctrl+S | Enregistrer (même nom et format qu'à l'enregistrement précédent) |
+| Ctrl+Maj+S | Enregistrer sous… (nom, format, qualité JPEG) |
 | Ctrl+V | Coller une image comme calque |
 | Entrée / Échap (outil recadrage) | Valider / annuler le recadrage |
 | Molette (ou Ctrl+molette) | Zoom avant/arrière, ancré sous le curseur |

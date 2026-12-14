@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PhotoStudio — Retouche photo en ligne</title>
-  <link rel="stylesheet" href="css/style.css?v=1.0.15">
+  <link rel="stylesheet" href="css/style.css?v=1.0.16">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎨</text></svg>">
 </head>
 <body>
@@ -15,9 +15,11 @@
         <button id="btn-new" title="Nouveau projet">Nouveau</button>
         <button id="btn-open" title="Ouvrir une image">Ouvrir</button>
         <button id="btn-import-layer" title="Importer comme calque">+ Calque image</button>
+        <button id="btn-save" title="Enregistrer (Ctrl+S)">💾 Enregistrer</button>
+        <button id="btn-save-as" title="Enregistrer sous… (Ctrl+Maj+S)">Enregistrer sous…</button>
         <button id="btn-save-png" title="Exporter en PNG">PNG</button>
         <button id="btn-save-jpeg" title="Exporter en JPEG">JPEG</button>
-        <input type="file" id="file-input" accept="image/*" multiple hidden>
+        <input type="file" id="file-input" accept="image/*,.pproj" multiple hidden>
       </div>
       <div class="menu-group">
         <button id="btn-undo" title="Annuler (Ctrl+Z)" disabled>↶</button>
@@ -191,8 +193,27 @@
       </form>
     </dialog>
 
+    <dialog id="dlg-save">
+      <form method="dialog">
+        <h2>Enregistrer sous…</h2>
+        <label>Nom <input type="text" id="save-name" size="28"></label>
+        <label>Format
+          <select id="save-format">
+            <option value="pproj">Projet PhotoStudio (.pproj) — calques conservés</option>
+            <option value="png">Image PNG (.png) — aplatie</option>
+            <option value="jpeg">Image JPEG (.jpg) — aplatie</option>
+          </select>
+        </label>
+        <label id="save-quality-row" hidden>Qualité <input type="range" id="save-quality" min="10" max="100" value="92"> <span id="save-quality-val">92</span>%</label>
+        <div class="btn-row">
+          <button value="ok" class="primary">Enregistrer</button>
+          <button value="cancel">Annuler</button>
+        </div>
+      </form>
+    </dialog>
+
     <div id="drop-hint" hidden>Déposez vos images ici</div>
   </div>
-  <script type="module" src="js/app.js?v=1.0.15"></script>
+  <script type="module" src="js/app.js?v=1.0.16"></script>
 </body>
 </html>
