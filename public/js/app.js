@@ -13,6 +13,8 @@ let activeIndex = -1;
 let history = [];
 let historyIndex = -1;
 let zoom = 1;
+let panX = 0;
+let panY = 0;
 let sharpenPreviewCanvas = null;
 let sharpenTimer = null;
 
@@ -177,30 +179,35 @@ function syncView() {
   if (!project) return;
   view.width = project.width;
   view.height = project.height;
-  stage.style.width = project.width * zoom + 'px';
-  stage.style.height = project.height * zoom + 'px';
-  view.style.width = project.width * zoom + 'px';
-  view.style.height = project.height * zoom + 'px';
+  stage.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
   $('zoom-label').textContent = Math.round(zoom * 100) + '%';
   $('status-dims').textContent = `${project.width} × ${project.height} px`;
   render();
 }
 
+function centerPan() {
+  panX = (container.clientWidth - project.width * zoom) / 2;
+  panY = (container.clientHeight - project.height * zoom) / 2;
+}
+
 function setZoom(z, anchor) {
+  if (!project) return;
   z = Math.min(16, Math.max(0.05, z));
-  if (anchor) {
-    const rect = view.getBoundingClientRect();
-    const ix = (anchor.x - rect.left) / zoom;
-    const iy = (anchor.y - rect.top) / zoom;
-    zoom = z;
-    syncView();
-    const nr = view.getBoundingClientRect();
-    container.scrollLeft += ix * z - (anchor.x - nr.left);
-    container.scrollTop += iy * z - (anchor.y - nr.top);
-  } else {
-    zoom = z;
-    syncView();
-  }
+  const rect = container.getBoundingClientRect();
+  const ax = anchor ? anchor.x - rect.left : rect.width / 2;
+  const ay = anchor ? anchor.y - rect.top : rect.height / 2;
+  const ix = (ax - panX) / zoom;
+  const iy = (ay - panY) / zoom;
+  zoom = z;
+  panX = ax - ix * z;
+  panY = ay - iy * z;
+  syncView();
+}
+
+function panBy(dx, dy) {
+  panX += dx;
+  panY += dy;
+  stage.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
 }
 
 function zoomFit() {
@@ -209,7 +216,9 @@ function zoomFit() {
     (container.clientWidth - 40) / project.width,
     (container.clientHeight - 40) / project.height
   );
-  setZoom(Math.min(z, 1));
+  zoom = Math.min(z, 1);
+  centerPan();
+  syncView();
 }
 
 function newProject(w, h, bg) {
@@ -491,6 +500,7 @@ const tools = createToolController({
     $('status-pos').textContent = `${Math.max(0, Math.round(p.x))}, ${Math.max(0, Math.round(p.y))}`;
   },
   pickColor,
+  panBy,
   getLayerOffset: () => {
     const L = layers[activeIndex];
     return L ? { x: L.x, y: L.y } : { x: 0, y: 0 };
