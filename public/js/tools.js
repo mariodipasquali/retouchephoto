@@ -3,7 +3,6 @@ import { hexToRgba, floodFill } from './filters.js';
 export function createToolController(deps) {
   const view = document.getElementById('view');
   const overlay = document.getElementById('crop-overlay');
-  const container = document.getElementById('canvas-container');
 
   let tool = 'move';
   let dragging = false;
@@ -74,7 +73,7 @@ export function createToolController(deps) {
     const p = imgPoint(e);
     if (tool === 'pan') {
       dragging = true;
-      start = { x: e.clientX, y: e.clientY, sl: container.scrollLeft, st: container.scrollTop };
+      start = { x: e.clientX, y: e.clientY };
       e.preventDefault();
       return;
     }
@@ -112,8 +111,8 @@ export function createToolController(deps) {
     deps.setPointer(p);
     if (!dragging) return;
     if (tool === 'pan') {
-      container.scrollLeft = start.sl - (e.clientX - start.x);
-      container.scrollTop = start.st - (e.clientY - start.y);
+      deps.panBy(e.clientX - start.x, e.clientY - start.y);
+      start = { x: e.clientX, y: e.clientY };
       return;
     }
     if (tool === 'brush' || tool === 'eraser') {
@@ -210,18 +209,16 @@ export function createToolController(deps) {
   }
 
   function updateCropOverlay() {
-    const { getProject, getZoom } = deps;
     if (!cropRect) { overlay.hidden = true; onCropChange(null); return; }
     const x = Math.min(cropRect.x, cropRect.x + cropRect.w);
     const y = Math.min(cropRect.y, cropRect.y + cropRect.h);
     const w = Math.abs(cropRect.w), h = Math.abs(cropRect.h);
     if (w < 2 || h < 2) { overlay.hidden = true; onCropChange(null); return; }
-    const z = getZoom();
     overlay.hidden = false;
-    overlay.style.left = x * z + 'px';
-    overlay.style.top = y * z + 'px';
-    overlay.style.width = w * z + 'px';
-    overlay.style.height = h * z + 'px';
+    overlay.style.left = x + 'px';
+    overlay.style.top = y + 'px';
+    overlay.style.width = w + 'px';
+    overlay.style.height = h + 'px';
     onCropChange({ x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) });
   }
 
