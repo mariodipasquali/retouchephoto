@@ -455,6 +455,20 @@ let fileHandle = null;
 let lastSave = null;
 const FMT_EXT = { pproj: '.pproj', png: '.png', jpeg: '.jpg' };
 
+function bakedLayerCanvas(L) {
+  if (!hasAdjustment(adjustments)) return L.canvas;
+  const src = adjustments.sharpen > 0
+    ? (sharpenPreviewCanvas || sharpenLayer(L.canvas, adjustments.sharpen))
+    : L.canvas;
+  const c = document.createElement('canvas');
+  c.width = L.canvas.width;
+  c.height = L.canvas.height;
+  const ctx = c.getContext('2d');
+  ctx.filter = buildFilter({ ...adjustments, sharpen: 0 });
+  ctx.drawImage(src, 0, 0);
+  return c;
+}
+
 function compositeCanvas(type) {
   const canvas = document.createElement('canvas');
   canvas.width = project.width;
@@ -464,12 +478,14 @@ function compositeCanvas(type) {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
-  for (const L of layers) {
+  for (let i = 0; i < layers.length; i++) {
+    const L = layers[i];
     if (!L.visible || L.opacity === 0) continue;
+    const src = i === activeIndex ? bakedLayerCanvas(L) : L.canvas;
     ctx.save();
     ctx.globalAlpha = L.opacity;
     ctx.globalCompositeOperation = L.blend;
-    ctx.drawImage(L.canvas, L.x, L.y);
+    ctx.drawImage(src, L.x, L.y);
     ctx.restore();
   }
   return canvas;
@@ -486,9 +502,9 @@ function serializeProject() {
     width: project.width,
     height: project.height,
     activeIndex,
-    layers: layers.map((L) => ({
+    layers: layers.map((L, i) => ({
       name: L.name, x: L.x, y: L.y, opacity: L.opacity, blend: L.blend, visible: L.visible,
-      data: L.canvas.toDataURL('image/png'),
+      data: (i === activeIndex ? bakedLayerCanvas(L) : L.canvas).toDataURL('image/png'),
     })),
   });
 }
