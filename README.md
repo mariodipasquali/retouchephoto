@@ -21,6 +21,8 @@ tracker). Les images ne quittent jamais le poste de l'utilisateur.
   PNG, JPEG (qualité réglable) ou projet natif `.pproj` (calques, positions,
   opacités et modes de fusion conservés, réouvrable via Ouvrir).
 - **Export rapide** : boutons PNG (transparence) / JPEG (fond blanc).
+- **Boîte à outils** : dock à gauche (icônes + raccourcis) avec, sous les outils,
+  le panneau d'options de l'outil actif (taille, opacité, dureté, couleurs…).
 - **Zoom** : boutons, molette (ancre sous le curseur), ajustement à la fenêtre.
 
 ## Structure
