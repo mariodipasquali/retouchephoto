@@ -9,13 +9,14 @@ export function createToolController(deps) {
   let dragging = false;
   let last = null;
   let start = null;
-  let layerCopy = null;
+  let layerOrigin = null;
   let shapePreview = null;
   let cropRect = null;
   let onCropChange = () => {};
 
   function activeLayer() { return deps.getActiveLayer(); }
   function opts() { return deps.getOptions(); }
+  function offset() { return deps.getLayerOffset ? deps.getLayerOffset() : { x: 0, y: 0 }; }
   function imgPoint(e) {
     const r = view.getBoundingClientRect();
     const z = deps.getZoom();
@@ -52,17 +53,19 @@ export function createToolController(deps) {
 
   function strokeTo(p) {
     const ctx = activeLayer().ctx;
+    const o = offset();
+    const q = { x: p.x - o.x, y: p.y - o.y };
     if (!last) {
-      stamp(ctx, p.x, p.y);
+      stamp(ctx, q.x, q.y);
     } else {
-      const dist = Math.hypot(p.x - last.x, p.y - last.y);
+      const dist = Math.hypot(q.x - last.x, q.y - last.y);
       const step = Math.max(1, opts().size * 0.15);
       const n = Math.max(1, Math.ceil(dist / step));
       for (let i = 1; i <= n; i++) {
-        stamp(ctx, last.x + (p.x - last.x) * i / n, last.y + (p.y - last.y) * i / n);
+        stamp(ctx, last.x + (q.x - last.x) * i / n, last.y + (q.y - last.y) * i / n);
       }
     }
-    last = p;
+    last = q;
     deps.render();
   }
 
@@ -84,12 +87,10 @@ export function createToolController(deps) {
     if (tool === 'brush' || tool === 'eraser') {
       strokeTo(p);
     } else if (tool === 'move') {
-      layerCopy = document.createElement('canvas');
-      layerCopy.width = L.canvas.width;
-      layerCopy.height = L.canvas.height;
-      layerCopy.getContext('2d').drawImage(L.canvas, 0, 0);
+      layerOrigin = { x: L.x, y: L.y };
     } else if (tool === 'fill') {
-      if (floodFill(L.ctx, p.x, p.y, opts().color, opts().tolerance)) {
+      const o = offset();
+      if (floodFill(L.ctx, p.x - o.x, p.y - o.y, opts().color, opts().tolerance)) {
         deps.render();
         deps.pushHistory();
       }
@@ -119,9 +120,8 @@ export function createToolController(deps) {
       strokeTo(p);
     } else if (tool === 'move') {
       const L = activeLayer();
-      const dx = Math.round(p.x - start.x), dy = Math.round(p.y - start.y);
-      L.ctx.clearRect(0, 0, L.canvas.width, L.canvas.height);
-      L.ctx.drawImage(layerCopy, dx, dy);
+      L.x = layerOrigin.x + Math.round(p.x - start.x);
+      L.y = layerOrigin.y + Math.round(p.y - start.y);
       deps.render();
     } else if (tool === 'line' || tool === 'rect' || tool === 'ellipse') {
       let x1 = p.x, y1 = p.y;
@@ -148,7 +148,6 @@ export function createToolController(deps) {
     if (!dragging) return;
     dragging = false;
     if (tool === 'brush' || tool === 'eraser' || tool === 'move') {
-      layerCopy = null;
       deps.pushHistory();
       deps.render();
     } else if (tool === 'line' || tool === 'rect' || tool === 'ellipse') {
@@ -160,8 +159,10 @@ export function createToolController(deps) {
     const L = activeLayer();
     if (L && shapePreview) {
       const ctx = L.ctx;
+      const o = offset();
       const { color, stroke, filled } = opts();
-      const { type, x0, y0, x1, y1 } = shapePreview;
+      const { type, x0: rx0, y0: ry0, x1: rx1, y1: ry1 } = shapePreview;
+      const x0 = rx0 - o.x, y0 = ry0 - o.y, x1 = rx1 - o.x, y1 = ry1 - o.y;
       ctx.save();
       ctx.strokeStyle = color;
       ctx.fillStyle = color;
@@ -195,13 +196,14 @@ export function createToolController(deps) {
     const text = opts().text;
     if (!L) return;
     if (!text) { deps.setStatus('Saisissez d\'abord un texte dans les options de l\'outil.'); return; }
+    const o = offset();
     const ctx = L.ctx;
     ctx.save();
     ctx.fillStyle = color;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = `${opts().bold ? 'bold ' : ''}${opts().textSize}px ${opts().font}`;
-    ctx.fillText(text, p.x, p.y);
+    ctx.fillText(text, p.x - o.x, p.y - o.y);
     ctx.restore();
     deps.pushHistory();
     deps.render();
