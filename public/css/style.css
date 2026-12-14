@@ -186,8 +186,16 @@ input[type="color"] { padding: 1px; width: 36px; height: 26px; }
   gap: 8px;
   margin: 6px 0;
 }
-#adjustments label input[type="range"] { flex: 1; }
-.adj-val { min-width: 34px; text-align: right; color: var(--text-dim); font-size: 12px; }
+#adjustments label input[type="range"], #layer-props label input[type="range"] { flex: 1; }
+.adj-name { flex: none; width: 78px; }
+.adj-val {
+  flex: none;
+  width: 40px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+  font-size: 12px;
+}
 label.check { gap: 6px; }
 .btn-row { display: flex; gap: 6px; margin-top: 8px; }
 .btn-row.wrap { flex-wrap: wrap; }

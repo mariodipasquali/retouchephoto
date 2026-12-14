@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PhotoStudio — Retouche photo en ligne</title>
-  <link rel="stylesheet" href="css/style.css?v=1.0.10">
+  <link rel="stylesheet" href="css/style.css?v=1.0.11">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎨</text></svg>">
 </head>
 <body>
@@ -101,12 +101,12 @@
     <aside id="sidebar">
       <section id="adjustments">
         <h2>Ajustements <span class="hint">(calque actif)</span></h2>
-        <label>Luminosité <input type="range" data-adj="brightness" min="0" max="200" value="100"><span class="adj-val" data-val="brightness">100</span></label>
-        <label>Contraste <input type="range" data-adj="contrast" min="0" max="200" value="100"><span class="adj-val" data-val="contrast">100</span></label>
-        <label>Saturation <input type="range" data-adj="saturate" min="0" max="300" value="100"><span class="adj-val" data-val="saturate">100</span></label>
-        <label>Teinte <input type="range" data-adj="hue-rotate" min="0" max="360" value="0"><span class="adj-val" data-val="hue-rotate">0</span>°</label>
-        <label>Flou <input type="range" data-adj="blur" min="0" max="20" value="0"><span class="adj-val" data-val="blur">0</span>px</label>
-        <label>Netteté <input type="range" data-adj="sharpen" min="0" max="100" value="0"><span class="adj-val" data-val="sharpen">0</span></label>
+        <label><span class="adj-name">Luminosité</span><input type="range" data-adj="brightness" min="0" max="200" value="100"><span class="adj-val" data-val="brightness">100</span></label>
+        <label><span class="adj-name">Contraste</span><input type="range" data-adj="contrast" min="0" max="200" value="100"><span class="adj-val" data-val="contrast">100</span></label>
+        <label><span class="adj-name">Saturation</span><input type="range" data-adj="saturate" min="0" max="300" value="100"><span class="adj-val" data-val="saturate">100</span></label>
+        <label><span class="adj-name">Teinte (°)</span><input type="range" data-adj="hue-rotate" min="0" max="360" value="0"><span class="adj-val" data-val="hue-rotate">0</span></label>
+        <label><span class="adj-name">Flou (px)</span><input type="range" data-adj="blur" min="0" max="20" value="0"><span class="adj-val" data-val="blur">0</span></label>
+        <label><span class="adj-name">Netteté</span><input type="range" data-adj="sharpen" min="0" max="100" value="0"><span class="adj-val" data-val="sharpen">0</span></label>
         <label class="check"><input type="checkbox" data-adj-toggle="grayscale"> Noir &amp; blanc</label>
         <label class="check"><input type="checkbox" data-adj-toggle="sepia"> Sépia</label>
         <label class="check"><input type="checkbox" data-adj-toggle="invert"> Négatif</label>
@@ -139,7 +139,7 @@
         <ul id="layer-list"></ul>
         <div id="layer-props">
           <label>Nom <input type="text" id="layer-name"></label>
-          <label>Opacité <input type="range" id="layer-opacity" min="0" max="100" value="100"><span class="adj-val" id="layer-opacity-val">100</span>%</label>
+          <label><span class="adj-name">Opacité</span><input type="range" id="layer-opacity" min="0" max="100" value="100"><span class="adj-val" id="layer-opacity-val">100</span></label>
           <label>
             Mode
             <select id="layer-blend">
@@ -193,6 +193,6 @@
 
     <div id="drop-hint" hidden>Déposez vos images ici</div>
   </div>
-  <script type="module" src="js/app.js?v=1.0.10"></script>
+  <script type="module" src="js/app.js?v=1.0.11"></script>
 </body>
 </html>
