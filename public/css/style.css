@@ -186,7 +186,7 @@ input[type="color"] { padding: 1px; width: 36px; height: 26px; }
   gap: 8px;
   margin: 6px 0;
 }
-#adjustments label input[type="range"], #layer-props label input[type="range"] { flex: 1; }
+#adjustments label input[type="range"], #layer-props label input[type="range"] { flex: 1; min-width: 0; }
 .adj-name { flex: none; width: 78px; }
 .adj-val {
   flex: none;
