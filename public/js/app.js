@@ -1,5 +1,5 @@
-import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer } from './filters.js?v=1.0.9';
-import { createToolController } from './tools.js?v=1.0.9';
+import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer } from './filters.js?v=1.0.10';
+import { createToolController } from './tools.js?v=1.0.10';
 
 const $ = (id) => document.getElementById(id);
 const view = $('view');
@@ -32,6 +32,8 @@ class Layer {
     this.visible = true;
     this.opacity = 1;
     this.blend = 'source-over';
+    this.x = 0;
+    this.y = 0;
     if (fill === 'white') {
       const c = this.canvas.getContext('2d');
       c.fillStyle = '#ffffff';
@@ -44,6 +46,8 @@ class Layer {
     l.visible = this.visible;
     l.opacity = this.opacity;
     l.blend = this.blend;
+    l.x = this.x;
+    l.y = this.y;
     l.ctx.drawImage(this.canvas, 0, 0);
     return l;
   }
@@ -65,9 +69,9 @@ function render() {
     vctx.globalCompositeOperation = L.blend;
     if (i === activeIndex && preview) {
       vctx.filter = buildFilter({ ...preview, sharpen: 0 });
-      vctx.drawImage(preview.sharpen > 0 && sharpenPreviewCanvas ? sharpenPreviewCanvas : L.canvas, 0, 0);
+      vctx.drawImage(preview.sharpen > 0 && sharpenPreviewCanvas ? sharpenPreviewCanvas : L.canvas, L.x, L.y);
     } else {
-      vctx.drawImage(L.canvas, 0, 0);
+      vctx.drawImage(L.canvas, L.x, L.y);
     }
     vctx.restore();
   }
@@ -111,6 +115,7 @@ function snapshot() {
     activeIndex,
     layers: layers.map((L) => ({
       name: L.name, visible: L.visible, opacity: L.opacity, blend: L.blend,
+      x: L.x, y: L.y,
       canvas: L.clone().canvas,
     })),
   };
@@ -133,6 +138,8 @@ function restore(s) {
     L.visible = d.visible;
     L.opacity = d.opacity;
     L.blend = d.blend;
+    L.x = d.x || 0;
+    L.y = d.y || 0;
     L.ctx.drawImage(d.canvas, 0, 0);
     return L;
   });
@@ -222,10 +229,8 @@ function newProject(w, h, bg) {
 function cropTo(x, y, w, h) {
   if (!project) return;
   for (const L of layers) {
-    const c = document.createElement('canvas');
-    c.width = w; c.height = h;
-    c.getContext('2d').drawImage(L.canvas, -x, -y);
-    L.canvas = c;
+    L.x -= x;
+    L.y -= y;
   }
   project.width = w;
   project.height = h;
@@ -432,7 +437,7 @@ function exportImage(type) {
     ctx.save();
     ctx.globalAlpha = L.opacity;
     ctx.globalCompositeOperation = L.blend;
-    ctx.drawImage(L.canvas, 0, 0);
+    ctx.drawImage(L.canvas, L.x, L.y);
     ctx.restore();
   }
   canvas.toBlob((blob) => {
@@ -485,6 +490,10 @@ const tools = createToolController({
     $('status-pos').textContent = `${Math.max(0, Math.round(p.x))}, ${Math.max(0, Math.round(p.y))}`;
   },
   pickColor,
+  getLayerOffset: () => {
+    const L = layers[activeIndex];
+    return L ? { x: L.x, y: L.y } : { x: 0, y: 0 };
+  },
   cropTo,
 });
 
@@ -606,7 +615,7 @@ $('btn-layer-merge').addEventListener('click', () => {
   below.ctx.save();
   below.ctx.globalAlpha = L.opacity;
   below.ctx.globalCompositeOperation = L.blend;
-  below.ctx.drawImage(L.canvas, 0, 0);
+  below.ctx.drawImage(L.canvas, L.x - below.x, L.y - below.y);
   below.ctx.restore();
   layers.splice(activeIndex, 1);
   activeIndex--;
@@ -660,11 +669,14 @@ $('dlg-resize').addEventListener('close', () => {
   if ($('dlg-resize').returnValue !== 'ok' || !project) return;
   const w = Number($('resize-w').value), h = Number($('resize-h').value);
   if (!w || !h) return;
+  const rw = w / project.width, rh = h / project.height;
   for (const L of layers) {
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
     c.getContext('2d').drawImage(L.canvas, 0, 0, w, h);
     L.canvas = c;
+    L.x = Math.round(L.x * rw);
+    L.y = Math.round(L.y * rh);
   }
   project.width = w;
   project.height = h;
