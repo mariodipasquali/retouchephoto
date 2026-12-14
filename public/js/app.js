@@ -1,4 +1,4 @@
-import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer } from './filters.js?v=1.0.10';
+import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.10';
 import { createToolController } from './tools.js?v=1.0.10';
 
 const $ = (id) => document.getElementById(id);
@@ -23,6 +23,7 @@ let toolOptions = {
   color: '#e74c3c', size: 20, alpha: 1, hardness: 0.8,
   tolerance: 32, text: '', textSize: 48, font: 'Arial', bold: true,
   stroke: 4, filled: false,
+  gradientType: 'linear', gradientTo: 'transparent',
 };
 
 class Layer {
@@ -77,12 +78,45 @@ function render() {
     }
     vctx.restore();
   }
+  const sel = tools.getSelection();
+  if (sel) {
+    vctx.save();
+    vctx.lineWidth = Math.max(1, 1 / zoom);
+    vctx.strokeStyle = 'rgba(0,0,0,.85)';
+    vctx.stroke(sel.path);
+    vctx.setLineDash([6 / zoom, 4 / zoom]);
+    vctx.strokeStyle = '#ffffff';
+    vctx.stroke(sel.path);
+    vctx.restore();
+  }
   drawShapePreview();
 }
 
 function drawShapePreview() {
   const s = tools.getShapePreview();
   if (!s) return;
+  if (s.type === 'gradient') {
+    const endColor = toolOptions.gradientTo === 'white' ? '#ffffff'
+      : toolOptions.gradientTo === 'black' ? '#000000'
+      : hexToRgba(toolOptions.color, 0);
+    const g = toolOptions.gradientType === 'radial'
+      ? vctx.createRadialGradient(s.x0, s.y0, 0, s.x0, s.y0, Math.max(Math.hypot(s.x1 - s.x0, s.y1 - s.y0), 1))
+      : vctx.createLinearGradient(s.x0, s.y0, s.x1, s.y1);
+    g.addColorStop(0, toolOptions.color);
+    g.addColorStop(1, endColor);
+    vctx.save();
+    vctx.globalAlpha = toolOptions.alpha;
+    vctx.fillStyle = g;
+    vctx.fillRect(0, 0, view.width, view.height);
+    vctx.restore();
+    vctx.save();
+    vctx.fillStyle = toolOptions.color;
+    vctx.beginPath();
+    vctx.arc(s.x0, s.y0, 4 / zoom, 0, Math.PI * 2);
+    vctx.fill();
+    vctx.restore();
+    return;
+  }
   vctx.save();
   vctx.strokeStyle = toolOptions.color;
   vctx.fillStyle = toolOptions.color;
@@ -691,9 +725,11 @@ function setStatus(msg) {
 }
 
 const TOOL_LABELS = {
-  move: 'Déplacer le calque', pan: 'Naviguer', brush: 'Pinceau', eraser: 'Gomme',
-  fill: 'Pot de peinture', eyedropper: 'Pipette', text: 'Texte', line: 'Ligne',
-  rect: 'Rectangle', ellipse: 'Ellipse', crop: 'Recadrage',
+  move: 'Déplacer le calque', pan: 'Naviguer', brush: 'Pinceau', pencil: 'Crayon',
+  eraser: 'Gomme', clone: 'Tampon de clonage', fill: 'Pot de peinture',
+  gradient: 'Dégradé', eyedropper: 'Pipette', text: 'Texte', line: 'Ligne',
+  rect: 'Rectangle', ellipse: 'Ellipse', marquee: 'Sélection rectangulaire',
+  lasso: 'Lasso', crop: 'Recadrage',
 };
 
 function updateOptGroups() {
@@ -703,6 +739,7 @@ function updateOptGroups() {
     g.classList.toggle('show', names.includes(tool));
   });
   $('opt-title').textContent = `Options — ${TOOL_LABELS[tool] || tool}`;
+  if (typeof syncAlphaSliders === 'function') syncAlphaSliders();
 }
 
 function pickColor(x, y) {
@@ -767,6 +804,18 @@ bindRange('opt-alpha', 'opt-alpha-val', (v) => { toolOptions.alpha = v / 100; })
 bindRange('opt-hardness', 'opt-hardness-val', (v) => { toolOptions.hardness = v / 100; });
 bindRange('opt-tolerance', 'opt-tolerance-val', (v) => { toolOptions.tolerance = v; });
 bindRange('opt-stroke', 'opt-stroke-val', (v) => { toolOptions.stroke = v; });
+bindRange('opt-grad-alpha', 'opt-grad-alpha-val', (v) => { toolOptions.alpha = v / 100; syncAlphaSliders(); });
+$('opt-grad-type').addEventListener('change', (e) => { toolOptions.gradientType = e.target.value; });
+$('opt-grad-to').addEventListener('change', (e) => { toolOptions.gradientTo = e.target.value; });
+$('btn-deselect').addEventListener('click', () => tools.clearSelection());
+
+function syncAlphaSliders() {
+  const pct = Math.round(toolOptions.alpha * 100);
+  for (const [num, val] of [['opt-alpha', 'opt-alpha-val'], ['opt-grad-alpha', 'opt-grad-alpha-val']]) {
+    const n = $(num), v = $(val);
+    if (n) { n.value = pct; if (v) v.textContent = pct; }
+  }
+}
 $('opt-color').addEventListener('input', (e) => { toolOptions.color = e.target.value; });
 $('opt-text').addEventListener('input', (e) => { toolOptions.text = e.target.value; });
 $('opt-text-size').addEventListener('input', (e) => { toolOptions.textSize = Number(e.target.value) || 48; });
@@ -992,8 +1041,14 @@ document.addEventListener('keydown', (e) => {
   } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
     e.preventDefault();
     e.shiftKey ? openSaveDialog() : saveProject();
+  } else if (e.key === 'Delete' && tools.hasSelection()) {
+    e.preventDefault();
+    tools.deleteSelection();
+  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
+    e.preventDefault();
+    tools.clearSelection();
   } else if (!e.ctrlKey && !e.metaKey) {
-    const map = { v: 'move', h: 'pan', b: 'brush', e: 'eraser', g: 'fill', i: 'eyedropper', t: 'text', l: 'line', r: 'rect', o: 'ellipse', c: 'crop' };
+    const map = { v: 'move', h: 'pan', b: 'brush', n: 'pencil', e: 'eraser', s: 'clone', g: 'fill', u: 'gradient', i: 'eyedropper', t: 'text', l: 'line', r: 'rect', o: 'ellipse', m: 'marquee', f: 'lasso', c: 'crop' };
     const tool = map[e.key.toLowerCase()];
     if (tool) document.querySelector(`.tool[data-tool="${tool}"]`).click();
   }
