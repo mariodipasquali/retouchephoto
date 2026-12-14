@@ -707,7 +707,6 @@ $('btn-zoom-out').addEventListener('click', () => setZoom(zoom / 1.25));
 $('btn-zoom-fit').addEventListener('click', zoomFit);
 
 container.addEventListener('wheel', (e) => {
-  if (!e.ctrlKey && !e.metaKey) return;
   e.preventDefault();
   setZoom(e.deltaY < 0 ? zoom * 1.15 : zoom / 1.15, { x: e.clientX, y: e.clientY });
 }, { passive: false });
