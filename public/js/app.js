@@ -659,9 +659,8 @@ container.addEventListener('wheel', (e) => {
 }, { passive: false });
 
 window.addEventListener('dragover', (e) => { e.preventDefault(); $('drop-hint').hidden = false; });
-window.addEventListener('dragleave', (e) => {
-  if (e.relatedTarget === null) $('drop-hint').hidden = true;
-});
+window.addEventListener('dragleave', () => { $('drop-hint').hidden = true; });
+window.addEventListener('dragend', () => { $('drop-hint').hidden = true; });
 window.addEventListener('drop', (e) => {
   e.preventDefault();
   $('drop-hint').hidden = true;
