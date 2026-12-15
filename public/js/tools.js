@@ -15,6 +15,7 @@ export function createToolController(deps) {
   let selection = null;
   let selDrag = null;
   let lassoPoints = null;
+  let selectionBounds = null;
   let cloneSource = null;
   let cloneOffset = null;
   let cloneSnapshot = null;
@@ -121,23 +122,33 @@ export function createToolController(deps) {
 
   function finishSelection() {
     const path = new Path2D();
+    selectionBounds = null;
     if (tool === 'marquee' && selDrag) {
       const x = Math.min(selDrag.x0, selDrag.x1), y = Math.min(selDrag.y0, selDrag.y1);
       const w = Math.abs(selDrag.x1 - selDrag.x0), h = Math.abs(selDrag.y1 - selDrag.y0);
       if (w >= 2 && h >= 2) {
         path.rect(x, y, w, h);
         selection = { path, type: 'rect' };
+        selectionBounds = { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
       }
     } else if (tool === 'lasso' && lassoPoints && lassoPoints.length > 2) {
+      let minX = lassoPoints[0].x, minY = lassoPoints[0].y, maxX = lassoPoints[0].x, maxY = lassoPoints[0].y;
       path.moveTo(lassoPoints[0].x, lassoPoints[0].y);
-      for (let i = 1; i < lassoPoints.length; i++) path.lineTo(lassoPoints[i].x, lassoPoints[i].y);
+      for (let i = 1; i < lassoPoints.length; i++) {
+        path.lineTo(lassoPoints[i].x, lassoPoints[i].y);
+        minX = Math.min(minX, lassoPoints[i].x);
+        minY = Math.min(minY, lassoPoints[i].y);
+        maxX = Math.max(maxX, lassoPoints[i].x);
+        maxY = Math.max(maxY, lassoPoints[i].y);
+      }
       path.closePath();
       selection = { path, type: 'lasso' };
+      selectionBounds = { x: Math.round(minX), y: Math.round(minY), w: Math.round(maxX - minX), h: Math.round(maxY - minY) };
     }
     selDrag = null;
     lassoPoints = null;
     deps.render();
-    if (selection) deps.setStatus('Sélection active : Suppr efface, Ctrl+D désélectionne.');
+    if (selection) deps.setStatus('Sélection active : Ctrl+C copie, Suppr efface, Ctrl+D désélectionne.');
   }
 
   function deleteSelection() {
@@ -158,6 +169,7 @@ export function createToolController(deps) {
   function clearSelection() {
     if (!selection) return;
     selection = null;
+    selectionBounds = null;
     deps.render();
   }
 
@@ -289,8 +301,11 @@ export function createToolController(deps) {
       cloneTarget = p;
       cloneStamp(p);
     } else if (tool === 'marquee' || tool === 'lasso') {
-      selDrag = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
-      lassoPoints = [p];
+      if (!selDrag) { selDrag = { x0: p.x, y0: p.y, x1: p.x, y1: p.y }; lassoPoints = [p]; }
+      selDrag.x1 = p.x;
+      selDrag.y1 = p.y;
+      if (tool === 'lasso' && lassoPoints) lassoPoints.push(p);
+      deps.render();
     } else if (tool === 'gradient') {
       shapePreview = { type: 'gradient', x0: p.x, y0: p.y, x1: p.x, y1: p.y };
     } else if (tool === 'move') {
@@ -473,6 +488,7 @@ export function createToolController(deps) {
     resetForNewProject() {
       cancelCrop();
       selection = null;
+      selectionBounds = null;
       selDrag = null;
       lassoPoints = null;
       cloneSource = null;
@@ -485,6 +501,12 @@ export function createToolController(deps) {
     isPanning: () => dragging && tool === 'pan',
     getSelection: () => selection,
     hasSelection: () => !!selection,
+    getSelectionBounds: () => selectionBounds,
+    getSelectionPreview: () => {
+      if (tool === 'marquee' && selDrag) return { type: 'rect', x0: selDrag.x0, y0: selDrag.y0, x1: selDrag.x1, y1: selDrag.y1 };
+      if (tool === 'lasso' && lassoPoints && lassoPoints.length > 1) return { type: 'lasso', points: lassoPoints };
+      return null;
+    },
     clearSelection,
     deleteSelection,
   };
