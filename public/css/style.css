@@ -136,7 +136,13 @@ input[type="color"] { padding: 1px; width: 36px; height: 26px; }
     repeating-conic-gradient(#23242a 0% 25%, #1b1c21 0% 50%) 0 0 / 24px 24px;
   position: relative;
 }
-#canvas-stage { position: relative; line-height: 0; transform-origin: 0 0; }
+#canvas-stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  line-height: 0;
+  transform-origin: 0 0;
+}
 #view {
   background-image:
     linear-gradient(45deg, #ccc 25%, transparent 25%),

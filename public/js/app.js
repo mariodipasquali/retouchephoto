@@ -1106,3 +1106,14 @@ newProject(1200, 800, 'white');
 fitView();
 updateOptGroups();
 setStatus('Ouvrez une image (Ouvrir, glisser-déposer ou Ctrl+V) pour commencer.');
+
+window.__ps = () => ({
+  zoom, panX, panY,
+  project: project ? { w: project.width, h: project.height } : null,
+  layers: layers.length,
+  container: { w: container.clientWidth, h: container.clientHeight },
+  view: { w: view.width, h: view.height },
+  transform: stage.style.transform,
+  computedTransform: getComputedStyle(stage).transform,
+  inner: { w: window.innerWidth, h: window.innerHeight },
+});
