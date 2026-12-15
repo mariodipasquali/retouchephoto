@@ -471,6 +471,11 @@ export function createToolController(deps) {
         lassoPoints = null;
         deps.render();
       }
+      const keepsSelection = ['marquee', 'lasso', 'brush', 'eraser', 'pencil', 'fill', 'clone'].includes(name);
+      if (!keepsSelection && selection) {
+        selection = null;
+        selectionBounds = null;
+      }
       tool = name;
       view.style.cursor = name === 'pan' ? 'grab'
         : name === 'move' ? 'move'
