@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PhotoStudio — Retouche photo en ligne</title>
-  <link rel="stylesheet" href="css/style.css?v=1.0.37">
+  <link rel="stylesheet" href="css/style.css?v=1.0.38">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎨</text></svg>">
 </head>
 <body>
@@ -15,15 +15,19 @@
         <button id="btn-new" title="Nouveau projet">Nouveau</button>
         <button id="btn-open" title="Ouvrir une image">Ouvrir</button>
         <button id="btn-import-layer" title="Importer comme calque">+ Calque image</button>
+        <input type="file" id="file-input" accept="image/*,.pproj" multiple hidden>
+      </div>
+      <div class="menu-group">
         <button id="btn-save" title="Enregistrer (Ctrl+S)">💾 Enregistrer</button>
         <button id="btn-save-as" title="Enregistrer sous… (Ctrl+Maj+S)">Enregistrer sous…</button>
         <button id="btn-save-png" title="Exporter en PNG">PNG</button>
         <button id="btn-save-jpeg" title="Exporter en JPEG">JPEG</button>
-        <input type="file" id="file-input" accept="image/*,.pproj" multiple hidden>
       </div>
       <div class="menu-group">
         <button id="btn-undo" title="Annuler (Ctrl+Z)" disabled>↶</button>
         <button id="btn-redo" title="Rétablir (Ctrl+Y)" disabled>↷</button>
+      </div>
+      <div class="menu-group">
         <button id="btn-copy" title="Copier la sélection (Ctrl+C)">⧉ Copier</button>
         <button id="btn-paste" title="Coller (Ctrl+V)">📋 Coller</button>
         <button id="btn-resize" title="Redimensionner l'image">Taille</button>
@@ -38,6 +42,7 @@
     </header>
 
     <div id="dock">
+    <h2 class="dock-title">Boîte à Outils</h2>
     <div id="toolbar">
       <button class="tool active" data-tool="move" title="Déplacer le calque (V)">✥</button>
       <button class="tool" data-tool="pan" title="Naviguer (main, H)">🖐</button>
@@ -194,6 +199,9 @@
           <button id="btn-adj-apply" class="primary">Appliquer au calque</button>
           <button id="btn-adj-reset">Réinitialiser</button>
         </div>
+      </section>
+
+      <section id="filters">
         <h2>Filtres rapides</h2>
         <div class="btn-row wrap" id="filter-presets">
           <button data-preset="vivid">Vif</button>
@@ -292,6 +300,6 @@
 
     <div id="drop-hint" hidden>Déposez vos images ici</div>
   </div>
-  <script type="module" src="js/app.js?v=1.0.37"></script>
+  <script type="module" src="js/app.js?v=1.0.38"></script>
 </body>
 </html>
