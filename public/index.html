@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PhotoStudio — Retouche photo en ligne</title>
-  <link rel="stylesheet" href="css/style.css?v=1.0.36">
+  <link rel="stylesheet" href="css/style.css?v=1.0.37">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎨</text></svg>">
 </head>
 <body>
@@ -95,12 +95,50 @@
         <label>
           Police
           <select id="opt-text-font">
-            <option value="Arial">Arial</option>
-            <option value="Georgia">Georgia</option>
-            <option value="Courier New">Courier New</option>
-            <option value="Verdana">Verdana</option>
-            <option value="Times New Roman">Times New Roman</option>
+            <optgroup label="Sans-serif">
+              <option value="Arial">Arial</option>
+              <option value="Helvetica">Helvetica</option>
+              <option value="Verdana">Verdana</option>
+              <option value="Tahoma">Tahoma</option>
+              <option value="Trebuchet MS">Trebuchet MS</option>
+              <option value="DejaVu Sans">DejaVu Sans</option>
+              <option value="Liberation Sans">Liberation Sans</option>
+              <option value="Noto Sans">Noto Sans</option>
+              <option value="Ubuntu">Ubuntu</option>
+              <option value="Segoe UI">Segoe UI</option>
+              <option value="Calibri">Calibri</option>
+            </optgroup>
+            <optgroup label="Serif">
+              <option value="Times New Roman">Times New Roman</option>
+              <option value="Georgia">Georgia</option>
+              <option value="Garamond">Garamond</option>
+              <option value="Palatino">Palatino</option>
+              <option value="Baskerville">Baskerville</option>
+              <option value="DejaVu Serif">DejaVu Serif</option>
+              <option value="Liberation Serif">Liberation Serif</option>
+              <option value="Noto Serif">Noto Serif</option>
+            </optgroup>
+            <optgroup label="Monospace">
+              <option value="Courier New">Courier New</option>
+              <option value="DejaVu Sans Mono">DejaVu Sans Mono</option>
+              <option value="Liberation Mono">Liberation Mono</option>
+              <option value="Consolas">Consolas</option>
+              <option value="Monaco">Monaco</option>
+            </optgroup>
+            <optgroup label="Manuscrites / Affichage">
+              <option value="Comic Sans MS">Comic Sans MS</option>
+              <option value="Comic Neue">Comic Neue</option>
+              <option value="Brush Script MT">Brush Script MT</option>
+              <option value="Impact">Impact</option>
+              <option value="Papyrus">Papyrus</option>
+              <option value="Copperplate">Copperplate</option>
+            </optgroup>
           </select>
+        </label>
+        <label>
+          Autre police installée
+          <input type="text" id="opt-text-custom-font" placeholder="ex : Noto Serif Display" size="20">
+        </label>
         </label>
         <label>Gras <input type="checkbox" id="opt-text-bold" checked></label>
         <span class="hint">Cliquez sur l'image pour déposer le texte : il reste flottant. Glissez-le pour le positionner, ajustez taille et style en direct, Entrée ou « Valider le texte » pour le fixer, Échap pour annuler.</span>
@@ -254,6 +292,6 @@
 
     <div id="drop-hint" hidden>Déposez vos images ici</div>
   </div>
-  <script type="module" src="js/app.js?v=1.0.36"></script>
+  <script type="module" src="js/app.js?v=1.0.37"></script>
 </body>
 </html>

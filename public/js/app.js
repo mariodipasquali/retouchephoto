@@ -989,7 +989,18 @@ function syncAlphaSliders() {
 $('opt-color').addEventListener('input', (e) => { toolOptions.color = e.target.value; tools.updateFloatingText(); });
 $('opt-text').addEventListener('input', (e) => { toolOptions.text = e.target.value; tools.updateFloatingText(); });
 $('opt-text-size').addEventListener('input', (e) => { toolOptions.textSize = Number(e.target.value) || 48; tools.updateFloatingText(); });
-$('opt-text-font').addEventListener('change', (e) => { toolOptions.font = e.target.value; tools.updateFloatingText(); });
+$('opt-text-font').addEventListener('change', (e) => {
+  toolOptions.font = e.target.value;
+  $('opt-text-custom-font').value = '';
+  tools.updateFloatingText();
+});
+$('opt-text-custom-font').addEventListener('input', (e) => {
+  const v = e.target.value.trim();
+  if (v) {
+    toolOptions.font = v;
+    tools.updateFloatingText();
+  }
+});
 $('opt-text-bold').addEventListener('change', (e) => { toolOptions.bold = e.target.checked; tools.updateFloatingText(); });
 $('btn-text-apply').addEventListener('click', () => tools.commitFloatingText());
 $('opt-filled').addEventListener('change', (e) => { toolOptions.filled = e.target.checked; });
