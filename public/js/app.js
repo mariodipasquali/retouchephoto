@@ -1,5 +1,5 @@
-import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.30';
-import { createToolController } from './tools.js?v=1.0.30';
+import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.31';
+import { createToolController } from './tools.js?v=1.0.31';
 
 const $ = (id) => document.getElementById(id);
 const view = $('view');
@@ -89,6 +89,34 @@ function render() {
     vctx.setLineDash([6 / zoom, 4 / zoom]);
     vctx.strokeStyle = '#ffffff';
     vctx.stroke(sel.path);
+    vctx.restore();
+  }
+  const cm = tools.getCloneMarker ? tools.getCloneMarker() : null;
+  if (cm) {
+    const s = 9 / zoom;
+    vctx.save();
+    vctx.lineWidth = Math.max(2, 3 / zoom);
+    vctx.strokeStyle = 'rgba(0,0,0,.75)';
+    vctx.beginPath();
+    vctx.moveTo(cm.x - s, cm.y);
+    vctx.lineTo(cm.x + s, cm.y);
+    vctx.moveTo(cm.x, cm.y - s);
+    vctx.lineTo(cm.x, cm.y + s);
+    vctx.stroke();
+    vctx.beginPath();
+    vctx.arc(cm.x, cm.y, s, 0, Math.PI * 2);
+    vctx.stroke();
+    vctx.lineWidth = Math.max(1, 1 / zoom);
+    vctx.strokeStyle = '#ffffff';
+    vctx.beginPath();
+    vctx.moveTo(cm.x - s, cm.y);
+    vctx.lineTo(cm.x + s, cm.y);
+    vctx.moveTo(cm.x, cm.y - s);
+    vctx.lineTo(cm.x, cm.y + s);
+    vctx.stroke();
+    vctx.beginPath();
+    vctx.arc(cm.x, cm.y, s, 0, Math.PI * 2);
+    vctx.stroke();
     vctx.restore();
   }
   drawShapePreview();

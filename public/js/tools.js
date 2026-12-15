@@ -18,6 +18,7 @@ export function createToolController(deps) {
   let cloneSource = null;
   let cloneOffset = null;
   let cloneSnapshot = null;
+  let cloneTarget = null;
 
   function activeLayer() { return deps.getActiveLayer(); }
   function opts() { return deps.getOptions(); }
@@ -221,6 +222,7 @@ export function createToolController(deps) {
       cloneSnapshot.width = L.canvas.width;
       cloneSnapshot.height = L.canvas.height;
       cloneSnapshot.getContext('2d').drawImage(L.canvas, 0, 0);
+      cloneTarget = p;
       cloneStamp(p);
     } else if (tool === 'marquee' || tool === 'lasso') {
       selDrag = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
@@ -284,6 +286,7 @@ export function createToolController(deps) {
       }
       if (!cloneSource) { deps.setStatus('Définissez d\'abord la source : Alt+clic.'); dragging = false; return; }
       if (!cloneOffset) cloneOffset = { dx: p.x - cloneSource.x, dy: p.y - cloneSource.y };
+      cloneTarget = p;
       cloneStamp(p);
     } else if (tool === 'marquee' || tool === 'lasso') {
       selDrag = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
@@ -319,6 +322,7 @@ export function createToolController(deps) {
   function onUp() {
     if (!dragging) return;
     dragging = false;
+    cloneTarget = null;
     if (tool === 'brush' || tool === 'eraser' || tool === 'pencil' || tool === 'clone' || tool === 'move') {
       deps.pushHistory();
       deps.render();
@@ -461,6 +465,9 @@ export function createToolController(deps) {
     },
     getTool: () => tool,
     getShapePreview: () => shapePreview,
+    getCloneMarker: () => (tool === 'clone' && dragging && cloneSource && cloneOffset && cloneTarget)
+      ? { x: cloneTarget.x - cloneOffset.dx, y: cloneTarget.y - cloneOffset.dy }
+      : null,
     setCropCallback(fn) { onCropChange = fn; },
     applyCrop,
     resetForNewProject() {
@@ -471,6 +478,7 @@ export function createToolController(deps) {
       cloneSource = null;
       cloneOffset = null;
       cloneSnapshot = null;
+      cloneTarget = null;
       shapePreview = null;
       deps.render();
     },
