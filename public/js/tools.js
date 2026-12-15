@@ -268,8 +268,30 @@ export function createToolController(deps) {
       deps.pickColor(p.x, p.y);
       dragging = false;
     } else if (tool === 'text') {
-      drawText(p);
+      if (!opts().text) { deps.setStatus('Saisissez d\'abord un texte dans les options de l\'outil.'); dragging = false; return; }
+      if (textFloat) {
+        const L = textFloat.layer;
+        const lx = p.x - L.x - L.canvas.width / 2;
+        const ly = p.y - L.y - L.canvas.height / 2;
+        if (Math.abs(lx) <= textFloat.w / 2 + 6 && Math.abs(ly) <= textFloat.h / 2 + 6) {
+          layerOrigin = { x: L.x, y: L.y };
+          return;
+        }
+        L.x = Math.round(p.x - L.canvas.width / 2);
+        L.y = Math.round(p.y - L.canvas.height / 2);
+        deps.render();
+        dragging = false;
+        return;
+      }
+      const L = deps.createTextLayer ? deps.createTextLayer(`Texte — ${opts().text.slice(0, 24)}`) : null;
+      if (!L) return;
+      L.x = Math.round(p.x - L.canvas.width / 2);
+      L.y = Math.round(p.y - L.canvas.height / 2);
+      textFloat = { layer: L, w: 0, h: 0 };
+      drawFloatText();
+      deps.render();
       dragging = false;
+      deps.setStatus('Texte flottant : glissez-le, ajustez taille/style, Entrée pour valider, Échap pour annuler.');
     } else if (tool === 'crop') {
       cropRect = { x: p.x, y: p.y, w: 0, h: 0 };
       updateCropOverlay();
@@ -308,6 +330,11 @@ export function createToolController(deps) {
       deps.render();
     } else if (tool === 'gradient') {
       shapePreview = { type: 'gradient', x0: p.x, y0: p.y, x1: p.x, y1: p.y };
+    } else if (tool === 'text' && textFloat) {
+      const L = textFloat.layer;
+      L.x = layerOrigin.x + Math.round(p.x - start.x);
+      L.y = layerOrigin.y + Math.round(p.y - start.y);
+      deps.render();
     } else if (tool === 'move') {
       const L = activeLayer();
       L.x = layerOrigin.x + Math.round(p.x - start.x);
@@ -385,32 +412,41 @@ export function createToolController(deps) {
     deps.render();
   }
 
-  function drawText(p) {
-    const { color } = opts();
-    const text = opts().text;
-    if (!text) { deps.setStatus('Saisissez d\'abord un texte dans les options de l\'outil.'); return; }
-    let L, o;
-    if (opts().textOwnLayer !== false && deps.createTextLayer) {
-      L = deps.createTextLayer(`Texte — ${text.slice(0, 24)}`);
-      o = { x: 0, y: 0 };
-    } else {
-      L = activeLayer();
-      if (!L) return;
-      o = offset();
-    }
+  let textFloat = null;
+
+  function drawFloatText() {
+    const t = textFloat;
+    if (!t) return;
+    const { color, text, textSize, font, bold } = opts();
+    const L = t.layer;
     const ctx = L.ctx;
+    ctx.clearRect(0, 0, L.canvas.width, L.canvas.height);
     ctx.save();
     ctx.fillStyle = color;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = `${opts().bold ? 'bold ' : ''}${opts().textSize}px ${opts().font}`;
-    ctx.fillText(text, p.x - o.x, p.y - o.y);
+    ctx.font = `${bold ? 'bold ' : ''}${textSize}px ${font}`;
+    ctx.fillText(text, L.canvas.width / 2, L.canvas.height / 2);
+    t.w = Math.max(ctx.measureText(text).width, 10);
+    t.h = textSize * 1.25;
     ctx.restore();
-    if (o.x === 0 && o.y === 0 && opts().textOwnLayer !== false) {
-      deps.setStatus('Texte posé sur un calque dédié : outil Déplacer (V) pour le repositionner.');
-    }
+  }
+
+  function commitFloatingText() {
+    if (!textFloat) { deps.setStatus('Aucun texte flottant à valider.'); return; }
+    textFloat = null;
     deps.pushHistory();
     deps.render();
+    deps.setStatus('Texte validé sur son calque — Annuler (Ctrl+Z) pour revenir.');
+  }
+
+  function cancelFloatingText() {
+    if (!textFloat) return;
+    const L = textFloat.layer;
+    textFloat = null;
+    if (deps.removeLayer) deps.removeLayer(L);
+    deps.render();
+    deps.setStatus('Texte annulé.');
   }
 
   function updateCropOverlay() {
@@ -447,6 +483,7 @@ export function createToolController(deps) {
   view.addEventListener('dblclick', () => { if (tool === 'crop') applyCrop(); });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      if (tool === 'text' && textFloat) { cancelFloatingText(); return; }
       if (tool === 'crop') cancelCrop();
       else if (tool === 'marquee' || tool === 'lasso') {
         selDrag = null;
@@ -455,12 +492,17 @@ export function createToolController(deps) {
       }
       return;
     }
+    if (e.key === 'Enter') {
+      if (tool === 'crop') { e.preventDefault(); applyCrop(); }
+      else if (tool === 'text' && textFloat) { e.preventDefault(); commitFloatingText(); }
+      return;
+    }
     if (tool !== 'crop') return;
-    if (e.key === 'Enter') { e.preventDefault(); applyCrop(); }
   });
 
   return {
     setTool(name) {
+      if (tool === 'text' && textFloat && name !== 'text') commitFloatingText();
       if (tool === 'crop' && name !== 'crop') cancelCrop();
       if ((tool === 'line' || tool === 'rect' || tool === 'ellipse' || tool === 'gradient') && shapePreview) {
         shapePreview = null;
@@ -490,8 +532,12 @@ export function createToolController(deps) {
       : null,
     setCropCallback(fn) { onCropChange = fn; },
     applyCrop,
+    hasFloatingText: () => !!textFloat,
+    updateFloatingText() { if (textFloat) { drawFloatText(); deps.render(); } },
+    commitFloatingText,
     resetForNewProject() {
       cancelCrop();
+      textFloat = null;
       selection = null;
       selectionBounds = null;
       selDrag = null;
