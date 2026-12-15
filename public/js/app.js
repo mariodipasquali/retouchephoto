@@ -210,10 +210,23 @@ function updateUndoButtons() {
 
 /* ---------- project & view ---------- */
 
+function clampPan() {
+  const w = project.width * zoom, h = project.height * zoom;
+  const cw = container.clientWidth, ch = container.clientHeight;
+  if (w <= cw) panX = (cw - w) / 2;
+  else panX = Math.min(0, Math.max(panX, cw - w));
+  if (h <= ch) panY = (ch - h) / 2;
+  else panY = Math.min(0, Math.max(panY, ch - h));
+}
+
 function syncView() {
   if (!project) return;
+  if (!Number.isFinite(zoom) || zoom <= 0) zoom = 1;
+  if (!Number.isFinite(panX)) panX = 0;
+  if (!Number.isFinite(panY)) panY = 0;
   view.width = project.width;
   view.height = project.height;
+  clampPan();
   stage.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
   $('zoom-label').textContent = Math.round(zoom * 100) + '%';
   $('status-dims').textContent = `${project.width} × ${project.height} px`;
@@ -242,6 +255,7 @@ function setZoom(z, anchor) {
 function panBy(dx, dy) {
   panX += dx;
   panY += dy;
+  clampPan();
   stage.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
 }
 
@@ -468,7 +482,7 @@ async function loadImageFile(file, mode) {
   if (typeof img.close === 'function') img.close();
   zoomFit();
   render();
-  setStatus(`Image « ${file.name} » chargée (${iw} × ${ih} px).`);
+  setStatus(`Image « ${file.name} » chargée (${iw} × ${ih} px) — zone ${container.clientWidth}×${container.clientHeight}.`);
 }
 
 function confirmOpen() {
