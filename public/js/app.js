@@ -1,5 +1,5 @@
-import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.33';
-import { createToolController } from './tools.js?v=1.0.33';
+import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.36';
+import { createToolController } from './tools.js?v=1.0.36';
 
 const $ = (id) => document.getElementById(id);
 const view = $('view');
@@ -928,6 +928,15 @@ const tools = createToolController({
     updateLayerList();
     return L;
   },
+  removeLayer: (L) => {
+    const i = layers.indexOf(L);
+    if (i < 0) return;
+    layers.splice(i, 1);
+    activeIndex = Math.max(0, Math.min(activeIndex, layers.length - 1));
+    syncLayerProps();
+    updateLayerList();
+    render();
+  },
 });
 
 if (typeof tools.getSelection !== 'function') {
@@ -977,12 +986,12 @@ function syncAlphaSliders() {
     if (n) { n.value = pct; if (v) v.textContent = pct; }
   }
 }
-$('opt-color').addEventListener('input', (e) => { toolOptions.color = e.target.value; });
-$('opt-text').addEventListener('input', (e) => { toolOptions.text = e.target.value; });
-$('opt-text-size').addEventListener('input', (e) => { toolOptions.textSize = Number(e.target.value) || 48; });
-$('opt-text-font').addEventListener('change', (e) => { toolOptions.font = e.target.value; });
-$('opt-text-bold').addEventListener('change', (e) => { toolOptions.bold = e.target.checked; });
-$('opt-text-layer').addEventListener('change', (e) => { toolOptions.textOwnLayer = e.target.checked; });
+$('opt-color').addEventListener('input', (e) => { toolOptions.color = e.target.value; tools.updateFloatingText(); });
+$('opt-text').addEventListener('input', (e) => { toolOptions.text = e.target.value; tools.updateFloatingText(); });
+$('opt-text-size').addEventListener('input', (e) => { toolOptions.textSize = Number(e.target.value) || 48; tools.updateFloatingText(); });
+$('opt-text-font').addEventListener('change', (e) => { toolOptions.font = e.target.value; tools.updateFloatingText(); });
+$('opt-text-bold').addEventListener('change', (e) => { toolOptions.bold = e.target.checked; tools.updateFloatingText(); });
+$('btn-text-apply').addEventListener('click', () => tools.commitFloatingText());
 $('opt-filled').addEventListener('change', (e) => { toolOptions.filled = e.target.checked; });
 
 document.querySelectorAll('#adjustments input[type="range"][data-adj]').forEach((input) => {
