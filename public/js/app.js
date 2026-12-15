@@ -1,5 +1,5 @@
-import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.24';
-import { createToolController } from './tools.js?v=1.0.24';
+import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.26';
+import { createToolController } from './tools.js?v=1.0.26';
 
 const $ = (id) => document.getElementById(id);
 const view = $('view');
@@ -284,7 +284,7 @@ function fitView() {
   });
 }
 
-function newProject(w, h, bg) {
+function newProject(w, h, bg, push = true) {
   project = { width: w, height: h };
   layers = [new Layer(w, h, 'Arrière-plan', bg === 'white' ? 'white' : null)];
   activeIndex = 0;
@@ -296,7 +296,7 @@ function newProject(w, h, bg) {
   document.title = 'PhotoStudio — Sans titre';
   adjustments = defaultAdjustments();
   syncAdjustmentInputs();
-  pushHistory();
+  if (push) pushHistory();
   syncLayerProps();
   zoomFit();
 }
@@ -478,7 +478,7 @@ async function loadImageFile(file, mode) {
   const name = file.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Image';
   if (mode === 'replace' || !project) tools.resetForNewProject();
   if (mode === 'replace' || !project) {
-    newProject(iw, ih, 'transparent');
+    newProject(iw, ih, 'transparent', false);
     layers[0].ctx.drawImage(img, 0, 0);
     layers[0].name = name;
     pushHistory();
@@ -724,7 +724,7 @@ async function loadProjectFile(file, mode) {
     return;
   }
   tools.resetForNewProject();
-  newProject(data.width, data.height, 'transparent');
+  newProject(data.width, data.height, 'transparent', false);
   layers = [];
   for (let i = 0; i < data.layers.length; i++) {
     const d = data.layers[i];
