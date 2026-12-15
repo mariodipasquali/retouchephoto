@@ -248,12 +248,26 @@ function panBy(dx, dy) {
 function zoomFit() {
   if (!project) return;
   const z = Math.min(
-    (container.clientWidth - 40) / project.width,
-    (container.clientHeight - 40) / project.height
+    Math.max(container.clientWidth - 40, 50) / project.width,
+    Math.max(container.clientHeight - 40, 50) / project.height
   );
-  zoom = Math.min(z, 1);
+  zoom = Math.min(Math.max(z, 0.01), 1);
   centerPan();
   syncView();
+}
+
+/* Ajustement différé : recalcule après stabilisation de la mise en page,
+   avec repli sur les dimensions de la fenêtre si le conteneur est dégénéré. */
+function fitView() {
+  requestAnimationFrame(() => {
+    if (!project) return;
+    const cw = Math.max(container.clientWidth, window.innerWidth - 570);
+    const ch = Math.max(container.clientHeight, window.innerHeight - 130);
+    const z = Math.min((cw - 40) / project.width, (ch - 40) / project.height);
+    zoom = Math.min(Math.max(z, 0.01), 1);
+    centerPan();
+    syncView();
+  });
 }
 
 function newProject(w, h, bg) {
@@ -466,7 +480,7 @@ async function loadImageFile(file, mode) {
     syncLayerProps();
   }
   if (typeof img.close === 'function') img.close();
-  zoomFit();
+  fitView();
   render();
   setStatus(`Image « ${file.name} » chargée (${iw} × ${ih} px).`);
 }
@@ -690,7 +704,7 @@ async function loadProjectFile(file, mode) {
     activeIndex = layers.length - 1;
     pushHistory();
     syncLayerProps();
-    zoomFit();
+    fitView();
     render();
     setStatus(`Projet « ${file.name} » importé comme calque.`);
     return;
@@ -714,7 +728,7 @@ async function loadProjectFile(file, mode) {
   pushHistory();
   syncLayerProps();
   updateLayerList();
-  zoomFit();
+  fitView();
   render();
   setStatus(`Projet « ${file.name} » chargé (${layers.length} calque${layers.length > 1 ? 's' : ''}).`);
 }
@@ -954,6 +968,7 @@ $('dlg-new').addEventListener('close', () => {
   if ($('dlg-new').returnValue !== 'ok') return;
   tools.resetForNewProject();
   newProject(Number($('new-w').value) || 1200, Number($('new-h').value) || 800, $('new-bg').value);
+  fitView();
   setStatus('Nouveau projet créé.');
 });
 
@@ -1074,5 +1089,6 @@ document.addEventListener('keydown', (e) => {
 /* ---------- boot ---------- */
 
 newProject(1200, 800, 'white');
+fitView();
 updateOptGroups();
 setStatus('Ouvrez une image (Ouvrir, glisser-déposer ou Ctrl+V) pour commencer.');
