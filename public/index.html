@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PhotoStudio — Retouche photo en ligne</title>
-  <link rel="stylesheet" href="css/style.css?v=1.0.30">
+  <link rel="stylesheet" href="css/style.css?v=1.0.31">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎨</text></svg>">
 </head>
 <body>
@@ -61,7 +61,7 @@
         <label>Taille <input type="range" id="opt-size" min="1" max="200" value="20"> <span id="opt-size-val">20</span>px</label>
         <label>Opacité <input type="range" id="opt-alpha" min="1" max="100" value="100"> <span id="opt-alpha-val">100</span>%</label>
         <label>Dureté <input type="range" id="opt-hardness" min="0" max="100" value="80"> <span id="opt-hardness-val">80</span>%</label>
-        <span class="hint" data-for-hint="clone">Alt+clic sur l'image : définir la source à cloner (depuis le calque actif). Le crayon, lui, garde toujours un trait dur.</span>
+        <span class="hint" data-for-hint="clone">Alt+clic sur l'image : définir la source à cloner (depuis le calque actif). Pendant le clonage, une croix montre la zone source en cours de copie. Le crayon, lui, garde toujours un trait dur.</span>
       </div>
       <div class="opt-group" data-for="marquee,lasso">
         <span class="hint">Tracez une zone sur l'image. Elle limite le pinceau, la gomme, le pot et le tampon. Touche Suppr : effacer la zone. Ctrl+D : désélectionner.</span>
@@ -253,6 +253,6 @@
 
     <div id="drop-hint" hidden>Déposez vos images ici</div>
   </div>
-  <script type="module" src="js/app.js?v=1.0.30"></script>
+  <script type="module" src="js/app.js?v=1.0.31"></script>
 </body>
 </html>
