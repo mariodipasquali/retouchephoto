@@ -70,6 +70,20 @@ input[type="color"] { padding: 1px; width: 36px; height: 26px; }
 .menu-group, .zoom-group { display: flex; gap: 5px; align-items: center; }
 .spacer { flex: 1; }
 #zoom-label { min-width: 48px; text-align: center; color: var(--text-dim); }
+#btn-undo, #btn-redo {
+  background: var(--bg-input);
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  font-size: 17px;
+  font-weight: 700;
+  min-width: 36px;
+  padding: 4px 10px;
+}
+#btn-undo:hover:not(:disabled), #btn-redo:hover:not(:disabled) {
+  background: var(--accent);
+  color: #fff;
+}
+#btn-undo:disabled, #btn-redo:disabled { opacity: .3; border-color: var(--border); color: var(--text-dim); }
 
 /* ---------- boîte à outils (dock gauche) ---------- */
 #dock {

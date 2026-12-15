@@ -1,5 +1,5 @@
-import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.26';
-import { createToolController } from './tools.js?v=1.0.26';
+import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.27';
+import { createToolController } from './tools.js?v=1.0.27';
 
 const $ = (id) => document.getElementById(id);
 const view = $('view');
@@ -190,7 +190,16 @@ function restore(s) {
 }
 
 function undo() {
-  if (historyIndex <= 0) return;
+  if (historyIndex <= 0) {
+    if (hasAdjustment(adjustments)) {
+      adjustments = defaultAdjustments();
+      sharpenPreviewCanvas = null;
+      syncAdjustmentInputs();
+      render();
+      setStatus('Aperçu du filtre annulé.');
+    }
+    return;
+  }
   historyIndex--;
   restore(history[historyIndex]);
   updateUndoButtons();
@@ -204,7 +213,7 @@ function redo() {
 }
 
 function updateUndoButtons() {
-  $('btn-undo').disabled = historyIndex <= 0;
+  $('btn-undo').disabled = historyIndex <= 0 && !hasAdjustment(adjustments);
   $('btn-redo').disabled = historyIndex >= history.length - 1;
 }
 
@@ -219,18 +228,21 @@ function clampPan() {
   else panY = Math.min(0, Math.max(panY, ch - h));
 }
 
-function syncView() {
+function syncView(skipRender = false) {
   if (!project) return;
   if (!Number.isFinite(zoom) || zoom <= 0) zoom = 1;
   if (!Number.isFinite(panX)) panX = 0;
   if (!Number.isFinite(panY)) panY = 0;
-  view.width = project.width;
-  view.height = project.height;
+  const sizeChanged = view.width !== project.width || view.height !== project.height;
+  if (sizeChanged) {
+    view.width = project.width;
+    view.height = project.height;
+  }
   clampPan();
   stage.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
   $('zoom-label').textContent = Math.round(zoom * 100) + '%';
   $('status-dims').textContent = `${project.width} × ${project.height} px`;
-  render();
+  if (!skipRender || sizeChanged) render();
 }
 
 function centerPan() {
@@ -249,7 +261,7 @@ function setZoom(z, anchor) {
   zoom = z;
   panX = ax - ix * z;
   panY = ay - iy * z;
-  syncView();
+  syncView(true);
 }
 
 function panBy(dx, dy) {
@@ -875,12 +887,14 @@ document.querySelectorAll('#adjustments input[type="range"][data-adj]').forEach(
     out.textContent = input.value + (out.dataset.unit || '');
     if (key === 'sharpen') scheduleSharpenPreview();
     else render();
+    updateUndoButtons();
   });
 });
 document.querySelectorAll('#adjustments input[type="checkbox"][data-adj-toggle]').forEach((input) => {
   input.addEventListener('change', () => {
     adjustments[input.dataset.adjToggle] = input.checked;
     render();
+    updateUndoButtons();
   });
 });
 $('btn-adj-apply').addEventListener('click', applyAdjustments);
@@ -888,6 +902,7 @@ $('btn-adj-reset').addEventListener('click', () => {
   adjustments = defaultAdjustments();
   sharpenPreviewCanvas = null;
   syncAdjustmentInputs();
+  updateUndoButtons();
   render();
 });
 
@@ -906,6 +921,7 @@ $('filter-presets').addEventListener('click', (e) => {
   adjustments = { ...defaultAdjustments(), ...presets[btn.dataset.preset] };
   syncAdjustmentInputs();
   scheduleSharpenPreview();
+  updateUndoButtons();
   render();
   setStatus(`Filtre « ${btn.textContent} » en prévisualisation — « Appliquer » pour confirmer.`);
 });
