@@ -68,6 +68,11 @@ input[type="color"] { padding: 1px; width: 36px; height: 26px; }
 }
 .logo { font-weight: 700; margin-right: 12px; white-space: nowrap; }
 .menu-group, .zoom-group { display: flex; gap: 5px; align-items: center; }
+.menu-group + .menu-group {
+  margin-left: 8px;
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+}
 .spacer { flex: 1; }
 #zoom-label { min-width: 48px; text-align: center; color: var(--text-dim); }
 #btn-undo, #btn-redo {
@@ -94,6 +99,15 @@ input[type="color"] { padding: 1px; width: 36px; height: 26px; }
   min-height: 0;
   background: var(--bg-panel);
   border-right: 1px solid var(--border);
+}
+#dock h2.dock-title {
+  padding: 8px 10px 6px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--text-dim);
+  border-bottom: 1px solid var(--border);
 }
 #toolbar {
   display: flex;
@@ -213,8 +227,12 @@ input[type="color"] { padding: 1px; width: 36px; height: 26px; }
   flex-direction: column;
   gap: 16px;
 }
-#sidebar h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-dim); }
+#sidebar h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-dim); margin-bottom: 8px; }
 #sidebar h2 .hint { text-transform: none; letter-spacing: 0; }
+#sidebar section + section {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
 #adjustments label, #layer-props label {
   display: flex;
   align-items: center;
