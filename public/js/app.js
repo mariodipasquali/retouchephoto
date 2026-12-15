@@ -1,5 +1,5 @@
-import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.10';
-import { createToolController } from './tools.js?v=1.0.10';
+import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.20';
+import { createToolController } from './tools.js?v=1.0.20';
 
 const $ = (id) => document.getElementById(id);
 const view = $('view');
@@ -24,6 +24,7 @@ let toolOptions = {
   tolerance: 32, text: '', textSize: 48, font: 'Arial', bold: true,
   stroke: 4, filled: false,
   gradientType: 'linear', gradientTo: 'transparent',
+  textOwnLayer: true,
 };
 
 class Layer {
@@ -447,6 +448,7 @@ async function loadImageFile(file, mode) {
   }
   const { w: iw, h: ih } = imageDims(img);
   const name = file.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Image';
+  if (mode === 'replace' || !project) tools.resetForNewProject();
   if (mode === 'replace' || !project) {
     newProject(iw, ih, 'transparent');
     layers[0].ctx.drawImage(img, 0, 0);
@@ -693,6 +695,7 @@ async function loadProjectFile(file, mode) {
     setStatus(`Projet « ${file.name} » importé comme calque.`);
     return;
   }
+  tools.resetForNewProject();
   newProject(data.width, data.height, 'transparent');
   layers = [];
   for (let i = 0; i < data.layers.length; i++) {
@@ -771,7 +774,19 @@ const tools = createToolController({
     return L ? { x: L.x, y: L.y } : { x: 0, y: 0 };
   },
   cropTo,
+  createTextLayer: (name) => {
+    const L = new Layer(project.width, project.height, name);
+    layers.push(L);
+    activeIndex = layers.length - 1;
+    syncLayerProps();
+    updateLayerList();
+    return L;
+  },
 });
+
+if (typeof tools.getSelection !== 'function') {
+  setStatus('Version en cache obsolète : rechargez la page avec Ctrl+Maj+R.');
+}
 
 tools.setCropCallback((rect) => {
   $('btn-crop-apply').hidden = !rect;
@@ -821,6 +836,7 @@ $('opt-text').addEventListener('input', (e) => { toolOptions.text = e.target.val
 $('opt-text-size').addEventListener('input', (e) => { toolOptions.textSize = Number(e.target.value) || 48; });
 $('opt-text-font').addEventListener('change', (e) => { toolOptions.font = e.target.value; });
 $('opt-text-bold').addEventListener('change', (e) => { toolOptions.bold = e.target.checked; });
+$('opt-text-layer').addEventListener('change', (e) => { toolOptions.textOwnLayer = e.target.checked; });
 $('opt-filled').addEventListener('change', (e) => { toolOptions.filled = e.target.checked; });
 
 document.querySelectorAll('#adjustments input[type="range"][data-adj]').forEach((input) => {
@@ -936,6 +952,7 @@ $('layer-blend').addEventListener('change', (e) => {
 $('btn-new').addEventListener('click', () => $('dlg-new').showModal());
 $('dlg-new').addEventListener('close', () => {
   if ($('dlg-new').returnValue !== 'ok') return;
+  tools.resetForNewProject();
   newProject(Number($('new-w').value) || 1200, Number($('new-h').value) || 800, $('new-bg').value);
   setStatus('Nouveau projet créé.');
 });

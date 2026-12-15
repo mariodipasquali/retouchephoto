@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PhotoStudio — Retouche photo en ligne</title>
-  <link rel="stylesheet" href="css/style.css?v=1.0.19">
+  <link rel="stylesheet" href="css/style.css?v=1.0.20">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎨</text></svg>">
 </head>
 <body>
@@ -90,6 +90,9 @@
       <div class="opt-group" data-for="text">
         <label>Texte <input type="text" id="opt-text" placeholder="Votre texte…" size="24"></label>
         <label>Taille <input type="number" id="opt-text-size" min="4" max="512" value="48" style="width:5em"></label>
+        <label>
+          <input type="checkbox" id="opt-text-layer" checked> Calque dédié (repositionnable)
+        </label>
         <label>
           Police
           <select id="opt-text-font">
@@ -250,6 +253,6 @@
 
     <div id="drop-hint" hidden>Déposez vos images ici</div>
   </div>
-  <script type="module" src="js/app.js?v=1.0.19"></script>
+  <script type="module" src="js/app.js?v=1.0.20"></script>
 </body>
 </html>
