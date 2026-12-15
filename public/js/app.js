@@ -1,5 +1,5 @@
-import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.20';
-import { createToolController } from './tools.js?v=1.0.20';
+import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.24';
+import { createToolController } from './tools.js?v=1.0.24';
 
 const $ = (id) => document.getElementById(id);
 const view = $('view');
@@ -833,7 +833,7 @@ document.querySelectorAll('.tool').forEach((btn) => {
 });
 
 $('btn-crop-apply').addEventListener('click', () => {
-  document.querySelector('.tool[data-tool="move"]').click();
+  tools.applyCrop();
 });
 
 const bindRange = (id, valId, fn) => {

@@ -464,6 +464,7 @@ export function createToolController(deps) {
     getTool: () => tool,
     getShapePreview: () => shapePreview,
     setCropCallback(fn) { onCropChange = fn; },
+    applyCrop,
     resetForNewProject() {
       cancelCrop();
       selection = null;
