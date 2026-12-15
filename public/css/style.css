@@ -74,10 +74,11 @@ input[type="color"] { padding: 1px; width: 36px; height: 26px; }
   background: var(--bg-input);
   border: 1px solid var(--accent);
   color: var(--accent);
-  font-size: 17px;
-  font-weight: 700;
-  min-width: 36px;
-  padding: 4px 10px;
+  font-size: 21px;
+  font-weight: 900;
+  line-height: 1;
+  min-width: 40px;
+  padding: 5px 12px;
 }
 #btn-undo:hover:not(:disabled), #btn-redo:hover:not(:disabled) {
   background: var(--accent);

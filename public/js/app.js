@@ -1,5 +1,5 @@
-import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.27';
-import { createToolController } from './tools.js?v=1.0.27';
+import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.28';
+import { createToolController } from './tools.js?v=1.0.28';
 
 const $ = (id) => document.getElementById(id);
 const view = $('view');
@@ -17,6 +17,7 @@ let panX = 0;
 let panY = 0;
 let sharpenPreviewCanvas = null;
 let sharpenTimer = null;
+let lastCancelledPreview = null;
 
 let adjustments = defaultAdjustments();
 let toolOptions = {
@@ -159,6 +160,7 @@ function snapshot() {
 }
 
 function pushHistory() {
+  lastCancelledPreview = null;
   history = history.slice(0, historyIndex + 1);
   history.push(snapshot());
   if (history.length > 40) history.shift();
@@ -192,11 +194,14 @@ function restore(s) {
 function undo() {
   if (historyIndex <= 0) {
     if (hasAdjustment(adjustments)) {
+      clearTimeout(sharpenTimer);
+      lastCancelledPreview = { ...adjustments };
       adjustments = defaultAdjustments();
       sharpenPreviewCanvas = null;
       syncAdjustmentInputs();
+      updateUndoButtons();
       render();
-      setStatus('Aperçu du filtre annulé.');
+      setStatus('Aperçu du filtre annulé — Rétablir pour le restaurer.');
     }
     return;
   }
@@ -206,7 +211,19 @@ function undo() {
 }
 
 function redo() {
-  if (historyIndex >= history.length - 1) return;
+  if (historyIndex >= history.length - 1) {
+    if (lastCancelledPreview) {
+      adjustments = { ...defaultAdjustments(), ...lastCancelledPreview };
+      lastCancelledPreview = null;
+      sharpenPreviewCanvas = null;
+      syncAdjustmentInputs();
+      scheduleSharpenPreview();
+      updateUndoButtons();
+      render();
+      setStatus('Aperçu du filtre rétabli — « Appliquer » pour confirmer.');
+    }
+    return;
+  }
   historyIndex++;
   restore(history[historyIndex]);
   updateUndoButtons();
@@ -214,7 +231,7 @@ function redo() {
 
 function updateUndoButtons() {
   $('btn-undo').disabled = historyIndex <= 0 && !hasAdjustment(adjustments);
-  $('btn-redo').disabled = historyIndex >= history.length - 1;
+  $('btn-redo').disabled = (historyIndex >= history.length - 1) && !lastCancelledPreview;
 }
 
 /* ---------- project & view ---------- */
@@ -882,6 +899,7 @@ $('opt-filled').addEventListener('change', (e) => { toolOptions.filled = e.targe
 document.querySelectorAll('#adjustments input[type="range"][data-adj]').forEach((input) => {
   input.addEventListener('input', () => {
     const key = input.dataset.adj;
+    lastCancelledPreview = null;
     adjustments[key] = Number(input.value);
     const out = document.querySelector(`.adj-val[data-val="${key}"]`);
     out.textContent = input.value + (out.dataset.unit || '');
@@ -892,6 +910,7 @@ document.querySelectorAll('#adjustments input[type="range"][data-adj]').forEach(
 });
 document.querySelectorAll('#adjustments input[type="checkbox"][data-adj-toggle]').forEach((input) => {
   input.addEventListener('change', () => {
+    lastCancelledPreview = null;
     adjustments[input.dataset.adjToggle] = input.checked;
     render();
     updateUndoButtons();
@@ -919,6 +938,7 @@ $('filter-presets').addEventListener('click', (e) => {
   const btn = e.target.closest('[data-preset]');
   if (!btn) return;
   adjustments = { ...defaultAdjustments(), ...presets[btn.dataset.preset] };
+  lastCancelledPreview = null;
   syncAdjustmentInputs();
   scheduleSharpenPreview();
   updateUndoButtons();
