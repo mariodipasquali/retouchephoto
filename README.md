@@ -25,7 +25,8 @@ tracker). Les images ne quittent jamais le poste de l'utilisateur.
   le panneau d'options de l'outil actif (taille, opacité, dureté, couleurs…).
 - **Outils de retouche** : pinceau, crayon (trait dur), gomme, pot de peinture,
   tampon de clonage (Alt+clic pour la source), dégradé (linéaire ou radial,
-  vers transparent/blanc/noir), pipette, texte, formes, recadrage.
+  vers transparent/blanc/noir), pipette, texte (posé par défaut sur un calque
+  dédié, repositionnable avec l'outil Déplacer), formes, recadrage.
 - **Sélections** : rectangulaire ou lasso ; elles limitent pinceau, gomme, pot,
   tampon et dégradé ; Suppr efface la zone, Ctrl+D désélectionne.
 - **Zoom** : boutons, molette (ancre sous le curseur), ajustement à la fenêtre.

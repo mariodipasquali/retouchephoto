@@ -1,4 +1,4 @@
-import { hexToRgba, floodFill } from './filters.js';
+import { hexToRgba, floodFill } from './filters.js?v=1.0.20';
 
 export function createToolController(deps) {
   const view = document.getElementById('view');
@@ -369,12 +369,18 @@ export function createToolController(deps) {
   }
 
   function drawText(p) {
-    const L = activeLayer();
     const { color } = opts();
     const text = opts().text;
-    if (!L) return;
     if (!text) { deps.setStatus('Saisissez d\'abord un texte dans les options de l\'outil.'); return; }
-    const o = offset();
+    let L, o;
+    if (opts().textOwnLayer !== false && deps.createTextLayer) {
+      L = deps.createTextLayer(`Texte — ${text.slice(0, 24)}`);
+      o = { x: 0, y: 0 };
+    } else {
+      L = activeLayer();
+      if (!L) return;
+      o = offset();
+    }
     const ctx = L.ctx;
     ctx.save();
     ctx.fillStyle = color;
@@ -383,6 +389,9 @@ export function createToolController(deps) {
     ctx.font = `${opts().bold ? 'bold ' : ''}${opts().textSize}px ${opts().font}`;
     ctx.fillText(text, p.x - o.x, p.y - o.y);
     ctx.restore();
+    if (o.x === 0 && o.y === 0 && opts().textOwnLayer !== false) {
+      deps.setStatus('Texte posé sur un calque dédié : outil Déplacer (V) pour le repositionner.');
+    }
     deps.pushHistory();
     deps.render();
   }
@@ -455,6 +464,17 @@ export function createToolController(deps) {
     getTool: () => tool,
     getShapePreview: () => shapePreview,
     setCropCallback(fn) { onCropChange = fn; },
+    resetForNewProject() {
+      cancelCrop();
+      selection = null;
+      selDrag = null;
+      lassoPoints = null;
+      cloneSource = null;
+      cloneOffset = null;
+      cloneSnapshot = null;
+      shapePreview = null;
+      deps.render();
+    },
     isPanning: () => dragging && tool === 'pan',
     getSelection: () => selection,
     hasSelection: () => !!selection,
