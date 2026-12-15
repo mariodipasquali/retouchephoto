@@ -171,7 +171,7 @@ input[type="color"] { padding: 1px; width: 36px; height: 26px; }
 }
 #crop-overlay {
   position: absolute;
-  border: 4px dashed var(--accent);
+  border: 10px dashed var(--accent);
   pointer-events: none;
 }
 #drop-hint {
