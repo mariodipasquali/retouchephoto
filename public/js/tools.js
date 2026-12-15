@@ -115,6 +115,7 @@ export function createToolController(deps) {
     ctx.drawImage(cloneSnapshot, cloneOffset.dx, cloneOffset.dy);
     ctx.restore();
     if (clipped) ctx.restore();
+    deps.render();
   }
 
   function finishSelection() {
@@ -273,6 +274,7 @@ export function createToolController(deps) {
     if (tool === 'brush' || tool === 'eraser' || tool === 'pencil') {
       strokeTo(p);
     } else if (tool === 'clone') {
+      const L = activeLayer();
       if (e.altKey) {
         cloneSource = { x: p.x, y: p.y };
         cloneOffset = null;
@@ -282,10 +284,6 @@ export function createToolController(deps) {
       }
       if (!cloneSource) { deps.setStatus('Définissez d\'abord la source : Alt+clic.'); dragging = false; return; }
       if (!cloneOffset) cloneOffset = { dx: p.x - cloneSource.x, dy: p.y - cloneSource.y };
-      cloneSnapshot = document.createElement('canvas');
-      cloneSnapshot.width = L.canvas.width;
-      cloneSnapshot.height = L.canvas.height;
-      cloneSnapshot.getContext('2d').drawImage(L.canvas, 0, 0);
       cloneStamp(p);
     } else if (tool === 'marquee' || tool === 'lasso') {
       selDrag = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
