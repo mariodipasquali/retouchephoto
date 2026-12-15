@@ -1,5 +1,5 @@
-import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.31';
-import { createToolController } from './tools.js?v=1.0.31';
+import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.32';
+import { createToolController } from './tools.js?v=1.0.32';
 
 const $ = (id) => document.getElementById(id);
 const view = $('view');
@@ -117,6 +117,31 @@ function render() {
     vctx.beginPath();
     vctx.arc(cm.x, cm.y, s, 0, Math.PI * 2);
     vctx.stroke();
+    vctx.restore();
+  }
+  const sp = tools.getSelectionPreview ? tools.getSelectionPreview() : null;
+  if (sp) {
+    vctx.save();
+    vctx.lineWidth = Math.max(1, 1 / zoom);
+    vctx.strokeStyle = 'rgba(0,0,0,.85)';
+    if (sp.type === 'rect') {
+      vctx.strokeRect(Math.min(sp.x0, sp.x1), Math.min(sp.y0, sp.y1), Math.abs(sp.x1 - sp.x0), Math.abs(sp.y1 - sp.y0));
+    } else {
+      vctx.beginPath();
+      vctx.moveTo(sp.points[0].x, sp.points[0].y);
+      for (let i = 1; i < sp.points.length; i++) vctx.lineTo(sp.points[i].x, sp.points[i].y);
+      vctx.stroke();
+    }
+    vctx.setLineDash([5 / zoom, 4 / zoom]);
+    vctx.strokeStyle = '#ffffff';
+    if (sp.type === 'rect') {
+      vctx.strokeRect(Math.min(sp.x0, sp.x1), Math.min(sp.y0, sp.y1), Math.abs(sp.x1 - sp.x0), Math.abs(sp.y1 - sp.y0));
+    } else {
+      vctx.beginPath();
+      vctx.moveTo(sp.points[0].x, sp.points[0].y);
+      for (let i = 1; i < sp.points.length; i++) vctx.lineTo(sp.points[i].x, sp.points[i].y);
+      vctx.stroke();
+    }
     vctx.restore();
   }
   drawShapePreview();
@@ -369,6 +394,42 @@ function cropTo(x, y, w, h) {
   pushHistory();
   zoomFit();
   setStatus(`Recadré en ${w} × ${h} px.`);
+}
+
+/* ---------- presse-papiers interne ---------- */
+
+let internalClipboard = null;
+
+function copySelection() {
+  const L = activeLayer();
+  const b = tools.getSelectionBounds();
+  if (!L || !b) {
+    setStatus('Sélectionnez d\'abord une zone à copier (M ou F).');
+    return;
+  }
+  const c = document.createElement('canvas');
+  c.width = b.w;
+  c.height = b.h;
+  const cx = c.getContext('2d');
+  cx.drawImage(L.canvas, L.x - b.x, L.y - b.y);
+  cx.globalCompositeOperation = 'destination-in';
+  cx.translate(L.x - b.x, L.y - b.y);
+  cx.fill(tools.getSelection().path);
+  internalClipboard = { canvas: c, x: b.x, y: b.y };
+  setStatus(`Zone copiée (${b.w} × ${b.h} px) — Ctrl+V pour coller.`);
+}
+
+function pasteClipboard() {
+  if (!internalClipboard || !project) return false;
+  const L = new Layer(project.width, project.height, 'Collage');
+  L.ctx.drawImage(internalClipboard.canvas, internalClipboard.x, internalClipboard.y);
+  layers.push(L);
+  activeIndex = layers.length - 1;
+  pushHistory();
+  syncLayerProps();
+  render();
+  setStatus('Collé sur un nouveau calque — déplacez-le avec l\'outil ✥.');
+  return true;
 }
 
 /* ---------- layers panel ---------- */
@@ -1099,6 +1160,8 @@ $('btn-save-png').addEventListener('click', () => exportImage('image/png'));
 $('btn-save-jpeg').addEventListener('click', () => exportImage('image/jpeg'));
 $('btn-undo').addEventListener('click', undo);
 $('btn-redo').addEventListener('click', redo);
+$('btn-copy').addEventListener('click', copySelection);
+$('btn-paste').addEventListener('click', pasteClipboard);
 $('btn-zoom-in').addEventListener('click', () => setZoom(zoom * 1.25));
 $('btn-zoom-out').addEventListener('click', () => setZoom(zoom / 1.25));
 $('btn-zoom-fit').addEventListener('click', zoomFit);
@@ -1133,7 +1196,10 @@ window.addEventListener('drop', (e) => {
 
 window.addEventListener('paste', (e) => {
   const items = [...(e.clipboardData?.items || [])].filter((i) => i.type.startsWith('image/'));
-  if (!items.length) return;
+  if (!items.length) {
+    if (internalClipboard) pasteClipboard();
+    return;
+  }
   const file = items[0].getAsFile();
   if (file) loadImageFile(file, project ? 'layer' : 'replace');
 });
@@ -1155,6 +1221,13 @@ document.addEventListener('keydown', (e) => {
   } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
     e.preventDefault();
     tools.clearSelection();
+  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
+    if (tools.hasSelection()) {
+      e.preventDefault();
+      copySelection();
+    }
+  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') {
+    if (internalClipboard && pasteClipboard()) e.preventDefault();
   } else if (!e.ctrlKey && !e.metaKey) {
     const map = { v: 'move', h: 'pan', b: 'brush', n: 'pencil', e: 'eraser', s: 'clone', g: 'fill', u: 'gradient', i: 'eyedropper', t: 'text', l: 'line', r: 'rect', o: 'ellipse', m: 'marquee', f: 'lasso', c: 'crop' };
     const tool = map[e.key.toLowerCase()];
