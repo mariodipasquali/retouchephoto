@@ -1,5 +1,5 @@
-import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.28';
-import { createToolController } from './tools.js?v=1.0.28';
+import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.29';
+import { createToolController } from './tools.js?v=1.0.29';
 
 const $ = (id) => document.getElementById(id);
 const view = $('view');
@@ -426,10 +426,10 @@ function scheduleSharpenPreview() {
   }, 150);
 }
 
-function applyAdjustments() {
+function applyAdjustments(label) {
   const L = activeLayer();
   if (!L || !hasAdjustment(adjustments)) {
-    setStatus('Rien à appliquer : réglez d\'abord un ajustement.');
+    if (!label) setStatus('Rien à appliquer : réglez d\'abord un ajustement.');
     return;
   }
   const temp = document.createElement('canvas');
@@ -451,7 +451,7 @@ function applyAdjustments() {
   syncAdjustmentInputs();
   pushHistory();
   render();
-  setStatus('Ajustements appliqués au calque actif.');
+  setStatus(label || 'Ajustements appliqués au calque actif.');
 }
 
 /* ---------- import / export ---------- */
@@ -907,13 +907,16 @@ document.querySelectorAll('#adjustments input[type="range"][data-adj]').forEach(
     else render();
     updateUndoButtons();
   });
+  input.addEventListener('change', () => {
+    clearTimeout(sharpenTimer);
+    applyAdjustments();
+  });
 });
 document.querySelectorAll('#adjustments input[type="checkbox"][data-adj-toggle]').forEach((input) => {
   input.addEventListener('change', () => {
     lastCancelledPreview = null;
     adjustments[input.dataset.adjToggle] = input.checked;
-    render();
-    updateUndoButtons();
+    applyAdjustments();
   });
 });
 $('btn-adj-apply').addEventListener('click', applyAdjustments);
@@ -938,12 +941,7 @@ $('filter-presets').addEventListener('click', (e) => {
   const btn = e.target.closest('[data-preset]');
   if (!btn) return;
   adjustments = { ...defaultAdjustments(), ...presets[btn.dataset.preset] };
-  lastCancelledPreview = null;
-  syncAdjustmentInputs();
-  scheduleSharpenPreview();
-  updateUndoButtons();
-  render();
-  setStatus(`Filtre « ${btn.textContent} » en prévisualisation — « Appliquer » pour confirmer.`);
+  applyAdjustments(`Filtre « ${btn.textContent} » appliqué au calque — Annuler pour revenir.`);
 });
 
 $('btn-layer-add').addEventListener('click', () => addLayer());
