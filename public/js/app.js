@@ -145,7 +145,15 @@ function render() {
     vctx.restore();
   }
   const pf = tools.getPasteFloat ? tools.getPasteFloat() : null;
-  if (pf) vctx.drawImage(pf.canvas, pf.x, pf.y);
+  if (pf) {
+    vctx.drawImage(pf.canvas, pf.x, pf.y);
+    vctx.save();
+    vctx.lineWidth = Math.max(2, 2 / zoom);
+    vctx.setLineDash([7 / zoom, 5 / zoom]);
+    vctx.strokeStyle = '#4f8cff';
+    vctx.strokeRect(pf.x - 1, pf.y - 1, pf.canvas.width + 2, pf.canvas.height + 2);
+    vctx.restore();
+  }
   drawShapePreview();
 }
 
@@ -418,12 +426,23 @@ function copySelection() {
   cx.globalCompositeOperation = 'destination-in';
   cx.translate(L.x - b.x, L.y - b.y);
   cx.fill(tools.getSelection().path);
+  const px = cx.getImageData(0, 0, c.width, c.height).data;
+  let alpha = 0;
+  for (let i = 3; i < px.length; i += 4) alpha += px[i];
+  if (!alpha) {
+    setStatus('La zone copiée est vide sur le calque actif — sélectionnez le calque photo dans le panneau Calques, puis recopiez.');
+    return;
+  }
   internalClipboard = { canvas: c, x: b.x, y: b.y };
-  setStatus(`Zone copiée (${b.w} × ${b.h} px) — Ctrl+V pour coller.`);
+  setStatus(`Zone copiée (${b.w} × ${b.h} px) — Ctrl+V pour coller, le collage se place sur la zone copiée.`);
 }
 
 function pasteClipboard() {
-  if (!internalClipboard || !project) return false;
+  if (!project) return false;
+  if (!internalClipboard) {
+    setStatus('Rien à coller : copiez d\'abord une zone (Ctrl+C ou bouton Copier).');
+    return false;
+  }
   tools.setTool('move');
   tools.startPasteFloat(internalClipboard.canvas, internalClipboard.x, internalClipboard.y);
   return true;
