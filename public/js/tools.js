@@ -338,7 +338,8 @@ export function createToolController(deps) {
       if (tool === 'lasso' && lassoPoints) lassoPoints.push(p);
       deps.render();
     } else if (tool === 'gradient') {
-      shapePreview = { type: 'gradient', x0: p.x, y0: p.y, x1: p.x, y1: p.y };
+      if (shapePreview) { shapePreview.x1 = p.x; shapePreview.y1 = p.y; }
+      deps.render();
     } else if (tool === 'text' && textFloat) {
       const L = textFloat.layer;
       L.x = layerOrigin.x + Math.round(p.x - start.x);
