@@ -297,6 +297,7 @@ export function createToolController(deps) {
       L.y = Math.round(p.y - L.canvas.height / 2);
       textFloat = { layer: L, w: 0, h: 0 };
       drawFloatText();
+      view.style.cursor = 'move';
       deps.render();
       dragging = false;
       deps.setStatus('Texte flottant : glissez-le, ajustez taille/style, Entrée pour valider, Échap pour annuler.');
@@ -485,6 +486,7 @@ export function createToolController(deps) {
     if (!textFloat) { deps.setStatus('Aucun texte flottant à valider.'); return; }
     textFloat = null;
     deps.pushHistory();
+    if (tool === 'text') view.style.cursor = TOOL_CURSORS.text || 'text';
     deps.render();
     deps.setStatus('Texte validé sur son calque — Annuler (Ctrl+Z) pour revenir.');
   }
@@ -494,6 +496,7 @@ export function createToolController(deps) {
     const L = textFloat.layer;
     textFloat = null;
     if (deps.removeLayer) deps.removeLayer(L);
+    if (tool === 'text') view.style.cursor = TOOL_CURSORS.text || 'text';
     deps.render();
     deps.setStatus('Texte annulé.');
   }
@@ -560,6 +563,7 @@ export function createToolController(deps) {
     fill: cursorSvg(outline('m19 11-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2c.8.8 2 .8 2.8 0L19 11Z') + outline('m5 2 5 5') + outline('M2 13h15'), 5, 16),
     eyedropper: cursorSvg(outline('m2 22 1-1h3l9-9') + outline('M3 21v-3l9-9') + outline('m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z'), 2, 22),
     clone: cursorSvg(outline('M5 22h14') + outline('M19.27 13.73A2.5 2.5 0 0 0 17.5 13h-11A2.5 2.5 0 0 0 4 15.5V17a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-1.5c0-.66-.26-1.3-.73-1.77Z') + outline('M14 13V8.5C14 7 15 7 15 5a3 3 0 0 0-6 0c0 2 1 2 1 3.5V13'), 12, 22),
+    text: cursorSvg(outline('M4 7V4h16v3') + outline('M9 20h6') + outline('M12 4v16'), 12, 12),
   };
 
   function applyTool(name) {
@@ -602,6 +606,7 @@ export function createToolController(deps) {
     hasFloatingText: () => !!textFloat,
     updateFloatingText() { if (textFloat) { drawFloatText(); deps.render(); } },
     commitFloatingText,
+    cancelFloatingText,
     getPasteFloat: () => pasteFloat,
     startPasteFloat(canvas, x, y, returnTool) {
       if (pasteFloat) commitPasteFloat();
