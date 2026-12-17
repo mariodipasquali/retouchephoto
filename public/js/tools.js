@@ -551,6 +551,17 @@ export function createToolController(deps) {
     if (tool !== 'crop') return;
   });
 
+  const cursorSvg = (inner, hx, hy) => `url("data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'>${inner}</svg>`)}") ${hx} ${hy}, crosshair`;
+  const outline = (d) => `<path d='${d}' stroke='black' stroke-width='3.5'/><path d='${d}' stroke='white' stroke-width='1.5'/>`;
+  const TOOL_CURSORS = {
+    pencil: cursorSvg(outline('M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z'), 2, 22),
+    brush: cursorSvg(outline('m9.06 11.9 8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08') + outline('M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z'), 4, 21),
+    eraser: cursorSvg(outline('m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21') + outline('M22 21H7') + outline('m5 11 9 9'), 3, 3),
+    fill: cursorSvg(outline('m19 11-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2c.8.8 2 .8 2.8 0L19 11Z') + outline('m5 2 5 5') + outline('M2 13h15'), 5, 16),
+    eyedropper: cursorSvg(outline('m2 22 1-1h3l9-9') + outline('M3 21v-3l9-9') + outline('m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z'), 2, 22),
+    clone: cursorSvg(outline('M5 22h14') + outline('M19.27 13.73A2.5 2.5 0 0 0 17.5 13h-11A2.5 2.5 0 0 0 4 15.5V17a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-1.5c0-.66-.26-1.3-.73-1.77Z') + outline('M14 13V8.5C14 7 15 7 15 5a3 3 0 0 0-6 0c0 2 1 2 1 3.5V13'), 12, 22),
+  };
+
   function applyTool(name) {
     if (tool === 'text' && textFloat && name !== 'text') commitFloatingText();
     if (pasteFloat && name !== 'move') commitPasteFloat();
@@ -570,11 +581,11 @@ export function createToolController(deps) {
       selectionBounds = null;
     }
     tool = name;
-    view.style.cursor = name === 'pan' ? 'grab'
-      : name === 'move' ? 'move'
-      : name === 'text' ? 'text'
-      : name === 'eyedropper' ? 'crosshair'
-      : 'crosshair';
+    view.style.cursor = TOOL_CURSORS[name]
+      || (name === 'pan' ? 'grab'
+        : name === 'move' ? 'move'
+        : name === 'text' ? 'text'
+        : 'crosshair');
     if (deps.onToolChanged) deps.onToolChanged(name);
   }
 
