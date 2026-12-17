@@ -1,5 +1,5 @@
-import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.42';
-import { createToolController } from './tools.js?v=1.0.42';
+import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.43';
+import { createToolController } from './tools.js?v=1.0.43';
 
 const $ = (id) => document.getElementById(id);
 const view = $('view');
