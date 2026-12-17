@@ -242,6 +242,14 @@ export function createToolController(deps) {
     } else if (tool === 'gradient') {
       shapePreview = { type: 'gradient', x0: p.x, y0: p.y, x1: p.x, y1: p.y };
     } else if (tool === 'move') {
+      if (pasteFloat) {
+        const lx = p.x - pasteFloat.x, ly = p.y - pasteFloat.y;
+        if (lx >= 0 && ly >= 0 && lx <= pasteFloat.canvas.width && ly <= pasteFloat.canvas.height) {
+          pasteOrigin = { x: pasteFloat.x, y: pasteFloat.y };
+          draggingPaste = true;
+          return;
+        }
+      }
       layerOrigin = { x: L.x, y: L.y };
     } else if (tool === 'fill') {
       const o = offset();
@@ -337,6 +345,12 @@ export function createToolController(deps) {
       deps.render();
     } else if (tool === 'move') {
       const L = activeLayer();
+      if (draggingPaste && pasteFloat) {
+        pasteFloat.x = pasteOrigin.x + Math.round(p.x - start.x);
+        pasteFloat.y = pasteOrigin.y + Math.round(p.y - start.y);
+        deps.render();
+        return;
+      }
       L.x = layerOrigin.x + Math.round(p.x - start.x);
       L.y = layerOrigin.y + Math.round(p.y - start.y);
       deps.render();
@@ -365,6 +379,11 @@ export function createToolController(deps) {
     if (!dragging) return;
     dragging = false;
     cloneTarget = null;
+    if (draggingPaste) {
+      draggingPaste = false;
+      deps.render();
+      return;
+    }
     if (tool === 'brush' || tool === 'eraser' || tool === 'pencil' || tool === 'clone' || tool === 'move') {
       deps.pushHistory();
       deps.render();
@@ -413,6 +432,33 @@ export function createToolController(deps) {
   }
 
   let textFloat = null;
+  let pasteFloat = null;
+  let draggingPaste = false;
+  let pasteOrigin = null;
+
+  function commitPasteFloat() {
+    if (!pasteFloat) { deps.setStatus('Aucun collage flottant à valider.'); return; }
+    const L = activeLayer();
+    if (L) {
+      const o = offset();
+      const clipped = applySelClip(L.ctx, o);
+      L.ctx.drawImage(pasteFloat.canvas, pasteFloat.x - o.x, pasteFloat.y - o.y);
+      if (clipped) L.ctx.restore();
+    }
+    pasteFloat = null;
+    draggingPaste = false;
+    deps.pushHistory();
+    deps.render();
+    deps.setStatus('Collage intégré au calque actif — Annuler (Ctrl+Z) pour revenir.');
+  }
+
+  function cancelPasteFloat() {
+    if (!pasteFloat) return;
+    pasteFloat = null;
+    draggingPaste = false;
+    deps.render();
+    deps.setStatus('Collage annulé.');
+  }
 
   function drawFloatText() {
     const t = textFloat;
@@ -483,6 +529,7 @@ export function createToolController(deps) {
   view.addEventListener('dblclick', () => { if (tool === 'crop') applyCrop(); });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      if (pasteFloat) { cancelPasteFloat(); return; }
       if (tool === 'text' && textFloat) { cancelFloatingText(); return; }
       if (tool === 'crop') cancelCrop();
       else if (tool === 'marquee' || tool === 'lasso') {
@@ -494,6 +541,7 @@ export function createToolController(deps) {
     }
     if (e.key === 'Enter') {
       if (tool === 'crop') { e.preventDefault(); applyCrop(); }
+      else if (pasteFloat) { e.preventDefault(); commitPasteFloat(); }
       else if (tool === 'text' && textFloat) { e.preventDefault(); commitFloatingText(); }
       return;
     }
@@ -503,6 +551,7 @@ export function createToolController(deps) {
   return {
     setTool(name) {
       if (tool === 'text' && textFloat && name !== 'text') commitFloatingText();
+      if (pasteFloat && name !== 'move') commitPasteFloat();
       if (tool === 'crop' && name !== 'crop') cancelCrop();
       if ((tool === 'line' || tool === 'rect' || tool === 'ellipse' || tool === 'gradient') && shapePreview) {
         shapePreview = null;
@@ -535,9 +584,21 @@ export function createToolController(deps) {
     hasFloatingText: () => !!textFloat,
     updateFloatingText() { if (textFloat) { drawFloatText(); deps.render(); } },
     commitFloatingText,
+    getPasteFloat: () => pasteFloat,
+    startPasteFloat(canvas, x, y) {
+      if (pasteFloat) commitPasteFloat();
+      pasteFloat = { canvas, x: Math.round(x), y: Math.round(y) };
+      draggingPaste = false;
+      deps.render();
+      deps.setStatus('Collage flottant : glissez-le avec ✥, Entrée pour l\'intégrer, Échap pour annuler.');
+    },
+    commitPasteFloat,
+    cancelPasteFloat,
     resetForNewProject() {
       cancelCrop();
       textFloat = null;
+      pasteFloat = null;
+      draggingPaste = false;
       selection = null;
       selectionBounds = null;
       selDrag = null;

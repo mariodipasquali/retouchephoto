@@ -1,5 +1,5 @@
-import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.36';
-import { createToolController } from './tools.js?v=1.0.36';
+import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.39';
+import { createToolController } from './tools.js?v=1.0.39';
 
 const $ = (id) => document.getElementById(id);
 const view = $('view');
@@ -144,6 +144,8 @@ function render() {
     }
     vctx.restore();
   }
+  const pf = tools.getPasteFloat ? tools.getPasteFloat() : null;
+  if (pf) vctx.drawImage(pf.canvas, pf.x, pf.y);
   drawShapePreview();
 }
 
@@ -214,6 +216,7 @@ function snapshot() {
 
 function pushHistory() {
   lastCancelledPreview = null;
+  if (tools.getPasteFloat && tools.getPasteFloat()) tools.commitPasteFloat();
   history = history.slice(0, historyIndex + 1);
   history.push(snapshot());
   if (history.length > 40) history.shift();
@@ -421,14 +424,8 @@ function copySelection() {
 
 function pasteClipboard() {
   if (!internalClipboard || !project) return false;
-  const L = new Layer(project.width, project.height, 'Collage');
-  L.ctx.drawImage(internalClipboard.canvas, internalClipboard.x, internalClipboard.y);
-  layers.push(L);
-  activeIndex = layers.length - 1;
-  pushHistory();
-  syncLayerProps();
-  render();
-  setStatus('Collé sur un nouveau calque — déplacez-le avec l\'outil ✥.');
+  tools.setTool('move');
+  tools.startPasteFloat(internalClipboard.canvas, internalClipboard.x, internalClipboard.y);
   return true;
 }
 
