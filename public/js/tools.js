@@ -433,6 +433,7 @@ export function createToolController(deps) {
 
   let textFloat = null;
   let pasteFloat = null;
+  let pastePrevTool = 'marquee';
   let draggingPaste = false;
   let pasteOrigin = null;
 
@@ -448,6 +449,7 @@ export function createToolController(deps) {
     pasteFloat = null;
     draggingPaste = false;
     deps.pushHistory();
+    applyTool(pastePrevTool || 'marquee');
     deps.render();
     deps.setStatus('Collage intégré au calque actif — Annuler (Ctrl+Z) pour revenir.');
   }
@@ -456,6 +458,7 @@ export function createToolController(deps) {
     if (!pasteFloat) return;
     pasteFloat = null;
     draggingPaste = false;
+    applyTool(pastePrevTool || 'marquee');
     deps.render();
     deps.setStatus('Collage annulé.');
   }
@@ -548,47 +551,60 @@ export function createToolController(deps) {
     if (tool !== 'crop') return;
   });
 
+  function applyTool(name) {
+    if (tool === 'text' && textFloat && name !== 'text') commitFloatingText();
+    if (pasteFloat && name !== 'move') commitPasteFloat();
+    if (tool === 'crop' && name !== 'crop') cancelCrop();
+    if ((tool === 'line' || tool === 'rect' || tool === 'ellipse' || tool === 'gradient') && shapePreview) {
+      shapePreview = null;
+      deps.render();
+    }
+    if ((tool === 'marquee' || tool === 'lasso') && (selDrag || lassoPoints)) {
+      selDrag = null;
+      lassoPoints = null;
+      deps.render();
+    }
+    const keepsSelection = ['marquee', 'lasso', 'brush', 'eraser', 'pencil', 'fill', 'clone'].includes(name);
+    if (!keepsSelection && selection) {
+      selection = null;
+      selectionBounds = null;
+    }
+    tool = name;
+    view.style.cursor = name === 'pan' ? 'grab'
+      : name === 'move' ? 'move'
+      : name === 'text' ? 'text'
+      : name === 'eyedropper' ? 'crosshair'
+      : 'crosshair';
+    if (deps.onToolChanged) deps.onToolChanged(name);
+  }
+
   return {
-    setTool(name) {
-      if (tool === 'text' && textFloat && name !== 'text') commitFloatingText();
-      if (pasteFloat && name !== 'move') commitPasteFloat();
-      if (tool === 'crop' && name !== 'crop') cancelCrop();
-      if ((tool === 'line' || tool === 'rect' || tool === 'ellipse' || tool === 'gradient') && shapePreview) {
-        shapePreview = null;
-        deps.render();
-      }
-      if ((tool === 'marquee' || tool === 'lasso') && (selDrag || lassoPoints)) {
-        selDrag = null;
-        lassoPoints = null;
-        deps.render();
-      }
-      const keepsSelection = ['marquee', 'lasso', 'brush', 'eraser', 'pencil', 'fill', 'clone'].includes(name);
-      if (!keepsSelection && selection) {
-        selection = null;
-        selectionBounds = null;
-      }
-      tool = name;
-      view.style.cursor = name === 'pan' ? 'grab'
-        : name === 'move' ? 'move'
-        : name === 'text' ? 'text'
-        : name === 'eyedropper' ? 'crosshair'
-        : 'crosshair';
-    },
     getTool: () => tool,
     getShapePreview: () => shapePreview,
     getCloneMarker: () => (tool === 'clone' && dragging && cloneSource && cloneOffset && cloneTarget)
       ? { x: cloneTarget.x - cloneOffset.dx, y: cloneTarget.y - cloneOffset.dy }
       : null,
+    setTool: applyTool,
+    getActiveTool: () => tool,
     setCropCallback(fn) { onCropChange = fn; },
     applyCrop,
     hasFloatingText: () => !!textFloat,
     updateFloatingText() { if (textFloat) { drawFloatText(); deps.render(); } },
     commitFloatingText,
     getPasteFloat: () => pasteFloat,
-    startPasteFloat(canvas, x, y) {
+    startPasteFloat(canvas, x, y, returnTool) {
       if (pasteFloat) commitPasteFloat();
-      pasteFloat = { canvas, x: Math.round(x), y: Math.round(y) };
+      pastePrevTool = returnTool || 'marquee';
+      const P = deps.getProject();
+      let nx = Math.round(x) + 14;
+      let ny = Math.round(y) + 14;
+      if (P) {
+        nx = Math.max(0, Math.min(nx, P.width - canvas.width));
+        ny = Math.max(0, Math.min(ny, P.height - canvas.height));
+      }
+      pasteFloat = { canvas, x: nx, y: ny };
       draggingPaste = false;
+      applyTool('move');
       deps.render();
       deps.setStatus('Collage flottant : glissez-le avec ✥, Entrée pour l\'intégrer, Échap pour annuler.');
     },

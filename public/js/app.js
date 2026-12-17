@@ -1,5 +1,5 @@
-import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.39';
-import { createToolController } from './tools.js?v=1.0.39';
+import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.41';
+import { createToolController } from './tools.js?v=1.0.41';
 
 const $ = (id) => document.getElementById(id);
 const view = $('view');
@@ -443,8 +443,8 @@ function pasteClipboard() {
     setStatus('Rien à coller : copiez d\'abord une zone (Ctrl+C ou bouton Copier).');
     return false;
   }
-  tools.setTool('move');
-  tools.startPasteFloat(internalClipboard.canvas, internalClipboard.x, internalClipboard.y);
+  const prevTool = tools.getActiveTool ? tools.getActiveTool() : 'marquee';
+  tools.startPasteFloat(internalClipboard.canvas, internalClipboard.x, internalClipboard.y, prevTool);
   return true;
 }
 
@@ -952,6 +952,10 @@ const tools = createToolController({
     syncLayerProps();
     updateLayerList();
     render();
+  },
+  onToolChanged: (name) => {
+    document.querySelectorAll('.tool').forEach((b) => b.classList.toggle('active', b.dataset.tool === name));
+    updateOptGroups();
   },
 });
 
