@@ -498,6 +498,11 @@ function updateLayerList() {
   }
   $('btn-layer-del').disabled = layers.length <= 1;
   $('btn-layer-merge').disabled = activeIndex <= 0;
+  const blend = $('layer-blend');
+  blend.disabled = activeIndex <= 0;
+  blend.title = activeIndex <= 0
+    ? 'Mode de fusion : nécessite un calque en dessous — sélectionnez un calque supérieur'
+    : 'Mode de fusion du calque avec ceux du dessous';
 }
 
 function syncLayerProps() {

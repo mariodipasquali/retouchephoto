@@ -51,6 +51,7 @@ button:active:not(:disabled) {
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 button.primary:hover { background: var(--accent-hover); }
 button:disabled { opacity: .4; cursor: default; }
+#layer-blend:disabled { opacity: .4; cursor: default; }
 
 input, select {
   background: var(--bg-input);
