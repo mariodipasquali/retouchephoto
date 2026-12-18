@@ -602,26 +602,64 @@ function resolveImportMode(wantsOpen) {
 
 const isHeicFile = (f) => /\.(hei[cf])$/i.test(f.name) || f.type === 'image/heic' || f.type === 'image/heif';
 
-let heicLoader = null;
-function loadHeic2any() {
-  if (window.heic2any) return Promise.resolve();
-  if (!heicLoader) {
-    heicLoader = new Promise((resolve, reject) => {
-      const s = document.createElement('script');
-      s.src = 'js/vendor/heic2any.min.js';
-      s.onload = () => (typeof window.heic2any === 'function' ? resolve() : reject(new Error('heic2any incomplet')));
-      s.onerror = () => { heicLoader = null; reject(new Error('heic2any indisponible')); };
-      document.head.appendChild(s);
+let heicWorker = null;
+let heicWorkerFailed = false;
+let heicReqId = 0;
+function getHeicWorker() {
+  if (heicWorkerFailed) return Promise.reject(new Error('worker indisponible'));
+  if (!heicWorker) {
+    heicWorker = new Promise((resolve, reject) => {
+      let w;
+      try {
+        w = new Worker('js/vendor/heic-worker.js?v=1.0.50');
+      } catch (e) {
+        heicWorkerFailed = true;
+        reject(e);
+        return;
+      }
+      w.onerror = () => {
+        heicWorkerFailed = true;
+        heicWorker = null;
+        reject(new Error('worker indisponible'));
+      };
+      resolve(w);
     });
   }
-  return heicLoader;
+  return heicWorker;
 }
 
 async function decodeHeic(file) {
-  await loadHeic2any();
-  const out = await window.heic2any({ blob: file, toType: 'image/jpeg', quality: 0.92 });
-  const blob = Array.isArray(out) ? out[0] : out;
-  return decodeImage(blob);
+  let worker;
+  try {
+    worker = await getHeicWorker();
+  } catch (e) {
+    const err = new Error('unavailable');
+    err.kind = 'unavailable';
+    throw err;
+  }
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const id = ++heicReqId;
+  return await new Promise((resolve, reject) => {
+    const onMsg = (e) => {
+      if (!e.data || e.data.id !== id) return;
+      worker.removeEventListener('message', onMsg);
+      if (e.data.error) {
+        const err = new Error(e.data.error.kind);
+        err.kind = e.data.error.kind;
+        err.msg = e.data.error.msg;
+        reject(err);
+        return;
+      }
+      const { rgba, w, h } = e.data;
+      const cv = document.createElement('canvas');
+      cv.width = w;
+      cv.height = h;
+      cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(rgba), w, h), 0, 0);
+      resolve(cv);
+    };
+    worker.addEventListener('message', onMsg);
+    worker.postMessage({ id, bytes }, [bytes.buffer]);
+  });
 }
 
 async function loadImageFile(file, mode) {
@@ -638,9 +676,10 @@ async function loadImageFile(file, mode) {
       try {
         img = await decodeHeic(file);
       } catch (e2) {
-        setStatus(window.heic2any
-          ? `HEIC « ${file.name} » illisible : format non pris en charge (photo 10 bits/HDR ou fichier corrompu).`
-          : `Décodeur HEIC non chargé — rechargez la page (Ctrl+Maj+R) et réessayez.`, true);
+        if (e2.kind === 'invalid') setStatus(`HEIC « ${file.name} » illisible : fichier corrompu ou format inconnu.`, true);
+        else if (e2.kind === 'avif') setStatus(`« ${file.name} » est une image AVIF (AV1), non prise en charge par le décodeur intégré.`, true);
+        else if (e2.kind === 'unavailable') setStatus(`Décodeur HEIC non chargé — rechargez la page (Ctrl+Maj+R) et réessayez.`, true);
+        else setStatus(`HEIC « ${file.name} » illisible : erreur de décodage${e2.msg ? ` (${e2.msg})` : ''}.`, true);
         return;
       }
     } else {
