@@ -1,5 +1,5 @@
-import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.45';
-import { createToolController } from './tools.js?v=1.0.45';
+import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.46';
+import { createToolController } from './tools.js?v=1.0.46';
 
 const $ = (id) => document.getElementById(id);
 const view = $('view');
@@ -851,14 +851,14 @@ async function updateSizeEstimate() {
 
 function scheduleSizeEstimate() {
   clearTimeout(sizeTimer);
-  sizeTimer = setTimeout(updateSizeEstimate, 250);
+  sizeTimer = setTimeout(updateSizeEstimate, 150);
 }
 
 function openSaveDialog() {
   if (!project) return;
   $('save-name').value = lastSave ? lastSave.name.replace(/\.[^.]+$/, '') : `photostudio-${new Date().toISOString().slice(0, 10)}`;
   $('save-format').value = lastSave ? lastSave.format : 'pproj';
-  const q = Math.round(((lastSave && lastSave.quality) || 0.92) * 100);
+  const q = Math.min(100, Math.max(10, Math.round((lastSave && lastSave.quality) || 92)));
   $('save-quality').value = q;
   $('save-quality-val').textContent = q;
   syncQualityRow();
