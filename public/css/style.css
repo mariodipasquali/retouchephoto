@@ -280,6 +280,7 @@ label.check { gap: 6px; }
 
 /* ---------- dialogs ---------- */
 dialog {
+  margin: auto;
   background: var(--bg-panel);
   color: var(--text);
   border: 1px solid var(--border);
