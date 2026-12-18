@@ -328,6 +328,7 @@ function syncView(skipRender = false) {
     view.height = project.height;
   }
   clampPan();
+  stage.style.display = '';
   stage.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
   $('zoom-label').textContent = Math.round(zoom * 100) + '%';
   $('status-dims').textContent = `${project.width} × ${project.height} px`;
@@ -1022,7 +1023,7 @@ function closeProject() {
   lastSave = null;
   dirty = false;
   document.title = 'PhotoStudio';
-  vctx.clearRect(0, 0, vctx.canvas.width, vctx.canvas.height);
+  stage.style.display = 'none';
   updateLayerList();
   updateDocTabs();
   setStatus('Projet fermé.');
@@ -1613,9 +1614,7 @@ document.addEventListener('keydown', (e) => {
 
 /* ---------- boot ---------- */
 
-newProject(1200, 800, 'white');
-pushNewDoc('Sans titre');
-fitView();
+stage.style.display = 'none';
 updateOptGroups();
 setStatus('Ouvrez une image (Ouvrir, glisser-déposer ou Ctrl+V) pour commencer.');
 
