@@ -1,5 +1,5 @@
-import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.47';
-import { createToolController } from './tools.js?v=1.0.47';
+import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.48';
+import { createToolController } from './tools.js?v=1.0.48';
 
 const $ = (id) => document.getElementById(id);
 const view = $('view');
@@ -609,7 +609,7 @@ function loadHeic2any() {
     heicLoader = new Promise((resolve, reject) => {
       const s = document.createElement('script');
       s.src = 'js/vendor/heic2any.min.js';
-      s.onload = resolve;
+      s.onload = () => (typeof window.heic2any === 'function' ? resolve() : reject(new Error('heic2any incomplet')));
       s.onerror = () => { heicLoader = null; reject(new Error('heic2any indisponible')); };
       document.head.appendChild(s);
     });
@@ -634,10 +634,13 @@ async function loadImageFile(file, mode) {
     img = await decodeImage(file);
   } catch (e) {
     if (isHeicFile(file)) {
+      setStatus(`Décodage HEIC « ${file.name} »… (plusieurs secondes pour une grande photo)`);
       try {
         img = await decodeHeic(file);
       } catch (e2) {
-        setStatus(`HEIC « ${file.name} » illisible : décodeur indisponible ou fichier corrompu.`);
+        setStatus(window.heic2any
+          ? `HEIC « ${file.name} » illisible : format non pris en charge (photo 10 bits/HDR ou fichier corrompu).`
+          : `Décodeur HEIC non chargé — rechargez la page (Ctrl+Maj+R) et réessayez.`);
         return;
       }
     } else {

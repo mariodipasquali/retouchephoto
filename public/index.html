@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PhotoStudio — Retouche photo en ligne</title>
-  <link rel="stylesheet" href="css/style.css?v=1.0.47">
+  <link rel="stylesheet" href="css/style.css?v=1.0.48">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎨</text></svg>">
 </head>
 <body>
@@ -15,6 +15,7 @@
         <button id="btn-new" title="Nouveau projet">Nouveau</button>
         <button id="btn-open" title="Ouvrir une image">Ouvrir</button>
         <button id="btn-import-layer" title="Importer comme calque">+ Calque image</button>
+        <button id="btn-close" title="Fermer le projet">Fermer</button>
         <input type="file" id="file-input" accept="image/*,.pproj,.heic,.heif" multiple hidden>
       </div>
       <div class="menu-group">
@@ -22,7 +23,6 @@
         <button id="btn-save-as" title="Enregistrer sous… (Ctrl+Maj+S)">Enregistrer sous…</button>
         <button id="btn-save-png" title="Exporter en PNG">PNG</button>
         <button id="btn-save-jpeg" title="Exporter en JPEG">JPEG</button>
-        <button id="btn-close" title="Fermer le projet">Fermer</button>
       </div>
       <div class="menu-group">
         <button id="btn-undo" title="Annuler (Ctrl+Z)" disabled>↶</button>
@@ -315,6 +315,6 @@
 
     <div id="drop-hint" hidden>Déposez vos images ici</div>
   </div>
-  <script type="module" src="js/app.js?v=1.0.47"></script>
+  <script type="module" src="js/app.js?v=1.0.48"></script>
 </body>
 </html>
