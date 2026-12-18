@@ -9,6 +9,8 @@ const container = $('canvas-container');
 
 let project = null;
 let layers = [];
+let docs = [];
+let activeDoc = -1;
 let activeIndex = -1;
 let history = [];
 let historyIndex = -1;
@@ -226,7 +228,10 @@ function snapshot() {
 
 function pushHistory() {
   lastCancelledPreview = null;
-  dirty = true;
+  if (!dirty) {
+    dirty = true;
+    updateDocTabs();
+  }
   if (tools.getPasteFloat && tools.getPasteFloat()) tools.commitPasteFloat();
   history = history.slice(0, historyIndex + 1);
   history.push(snapshot());
@@ -594,10 +599,135 @@ function imageDims(im) {
   return { w: im.naturalWidth ?? im.width, h: im.naturalHeight ?? im.height };
 }
 
-function resolveImportMode(wantsOpen) {
-  if (!project) return 'replace';
-  if (!wantsOpen) return 'layer';
-  return confirmOpen() ? 'replace' : 'layer';
+/* ---------- onglets documents ---------- */
+
+function captureDoc() {
+  const d = docs[activeDoc];
+  if (!d) return;
+  d.project = project;
+  d.layers = layers;
+  d.activeIndex = activeIndex;
+  d.history = history;
+  d.historyIndex = historyIndex;
+  d.adjustments = adjustments;
+  d.zoom = zoom;
+  d.panX = panX;
+  d.panY = panY;
+  d.dirty = dirty;
+  d.fileHandle = fileHandle;
+  d.lastSave = lastSave;
+  d.title = document.title;
+}
+
+function resetLive() {
+  project = null;
+  layers = [];
+  activeIndex = -1;
+  history = [];
+  historyIndex = -1;
+  dirty = false;
+  fileHandle = null;
+  lastSave = null;
+  adjustments = defaultAdjustments();
+  sharpenPreviewCanvas = null;
+  clearTimeout(sharpenTimer);
+  sharpenTimer = null;
+}
+
+function pushNewDoc(name) {
+  docs.push({
+    name, project, layers, activeIndex, history, historyIndex, adjustments,
+    zoom, panX, panY, dirty, fileHandle, lastSave, title: document.title,
+  });
+  activeDoc = docs.length - 1;
+  updateDocTabs();
+}
+
+function restoreFromDoc(i) {
+  activeDoc = i;
+  const d = docs[i];
+  project = d.project;
+  layers = d.layers;
+  activeIndex = d.activeIndex;
+  history = d.history;
+  historyIndex = d.historyIndex;
+  adjustments = d.adjustments;
+  zoom = d.zoom;
+  panX = d.panX;
+  panY = d.panY;
+  dirty = d.dirty;
+  fileHandle = d.fileHandle;
+  lastSave = d.lastSave;
+  sharpenPreviewCanvas = null;
+  clearTimeout(sharpenTimer);
+  sharpenTimer = null;
+  document.title = d.title;
+  updateUndoButtons();
+  syncAdjustmentInputs();
+  updateLayerList();
+  syncLayerProps();
+  syncView();
+  render();
+  updateDocTabs();
+}
+
+function switchTab(i) {
+  if (i === activeDoc || !docs[i]) return;
+  tools.cancelFloatingText();
+  tools.cancelPasteFloat();
+  captureDoc();
+  restoreFromDoc(i);
+}
+
+function updateDocTabs() {
+  const bar = $('doc-tabs');
+  bar.textContent = '';
+  bar.style.display = docs.length ? 'flex' : 'none';
+  docs.forEach((d, i) => {
+    const tab = document.createElement('div');
+    tab.className = 'doc-tab' + (i === activeDoc ? ' active' : '');
+    const label = document.createElement('span');
+    label.className = 'doc-tab-label';
+    label.textContent = (d.name || 'Sans titre') + ((i === activeDoc ? dirty : d.dirty) ? ' •' : '');
+    label.title = d.title || '';
+    tab.appendChild(label);
+    const x = document.createElement('button');
+    x.className = 'doc-tab-close';
+    x.textContent = '×';
+    x.title = 'Fermer cet onglet';
+    x.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (i !== activeDoc) switchTab(i);
+      if ((i === activeDoc ? dirty : docs[i].dirty)) $('dlg-close').showModal();
+      else closeProject();
+    });
+    tab.appendChild(x);
+    tab.addEventListener('click', () => switchTab(i));
+    bar.appendChild(tab);
+  });
+}
+
+async function openInNewTab(file) {
+  if (activeDoc >= 0) captureDoc();
+  const prevDoc = activeDoc;
+  resetLive();
+  tools.resetForNewProject();
+  try {
+    await loadImageFile(file, 'replace');
+  } catch (e) {
+    if (prevDoc >= 0) restoreFromDoc(prevDoc);
+    setStatus(`Image « ${file.name} » illisible.`, true);
+    return;
+  }
+  if (!project) {
+    if (prevDoc >= 0) restoreFromDoc(prevDoc);
+    return;
+  }
+  pushNewDoc(baseName(file.name));
+}
+
+async function openFilesAsTabs(files) {
+  for (const f of files) await openInNewTab(f);
 }
 
 const isHeicFile = (f) => /\.(hei[cf])$/i.test(f.name) || f.type === 'image/heic' || f.type === 'image/heif';
@@ -710,10 +840,6 @@ async function loadImageFile(file, mode) {
   fitView();
   render();
   setStatus(`Image « ${file.name} » chargée (${iw} × ${ih} px) — zone ${container.clientWidth}×${container.clientHeight}.`);
-}
-
-function confirmOpen() {
-  return confirm('Remplacer le projet en cours ?\n\nOK : remplacer — Annuler : importer comme calque');
 }
 
 function exportImage(type) {
@@ -865,13 +991,24 @@ function baseName(name) { return name.replace(/\.[^.]+$/, ''); }
 
 function afterSave(filename, format) {
   document.title = `PhotoStudio — ${filename}`;
+  if (activeDoc >= 0) docs[activeDoc].name = baseName(filename);
   dirty = false;
+  updateDocTabs();
   setStatus(format === 'pproj' ? `Projet enregistré : ${filename}` : `Image enregistrée : ${filename}`);
 }
 
 function closeProject() {
   if (!project) return;
   tools.resetForNewProject();
+  clearTimeout(sharpenTimer);
+  sharpenTimer = null;
+  docs.splice(activeDoc, 1);
+  if (docs.length) {
+    restoreFromDoc(Math.min(activeDoc, docs.length - 1));
+    setStatus('Onglet fermé.');
+    return;
+  }
+  activeDoc = -1;
   project = null;
   layers = [];
   activeIndex = -1;
@@ -887,6 +1024,7 @@ function closeProject() {
   document.title = 'PhotoStudio';
   vctx.clearRect(0, 0, vctx.canvas.width, vctx.canvas.height);
   updateLayerList();
+  updateDocTabs();
   setStatus('Projet fermé.');
 }
 
@@ -1049,6 +1187,7 @@ async function loadProjectFile(file, mode) {
   fitView();
   render();
   dirty = false;
+  document.title = `PhotoStudio — ${baseName(file.name)}`;
   setStatus(`Projet « ${file.name} » chargé (${layers.length} calque${layers.length > 1 ? 's' : ''}).`);
 }
 
@@ -1314,8 +1453,11 @@ $('layer-blend').addEventListener('change', (e) => {
 $('btn-new').addEventListener('click', () => $('dlg-new').showModal());
 $('dlg-new').addEventListener('close', () => {
   if ($('dlg-new').returnValue !== 'ok') return;
+  if (activeDoc >= 0) captureDoc();
+  resetLive();
   tools.resetForNewProject();
   newProject(Number($('new-w').value) || 1200, Number($('new-h').value) || 800, $('new-bg').value);
+  pushNewDoc('Sans titre');
   fitView();
   setStatus('Nouveau projet créé.');
 });
@@ -1356,12 +1498,12 @@ $('dlg-resize').addEventListener('close', () => {
 
 $('btn-open').addEventListener('click', () => { $('file-input').dataset.mode = 'open'; $('file-input').click(); });
 $('btn-import-layer').addEventListener('click', () => { $('file-input').dataset.mode = 'layer'; $('file-input').click(); });
-$('file-input').addEventListener('change', (e) => {
+$('file-input').addEventListener('change', async (e) => {
   const files = [...e.target.files];
   if (!files.length) return;
-  if ($('file-input').dataset.mode === 'open') loadImageFile(files[0], resolveImportMode(true));
+  if ($('file-input').dataset.mode === 'open') await openFilesAsTabs(files);
   else if (project) files.forEach((f) => loadImageFile(f, 'layer'));
-  else loadImageFile(files[0], 'replace');
+  else await openInNewTab(files[0]);
   e.target.value = '';
 });
 
@@ -1388,7 +1530,8 @@ $('dlg-close').addEventListener('close', async () => {
 });
 
 window.addEventListener('beforeunload', (e) => {
-  if (!dirty) return;
+  captureDoc();
+  if (!docs.some((d) => d.dirty)) return;
   e.preventDefault();
   e.returnValue = '';
 });
@@ -1418,14 +1561,13 @@ window.addEventListener('dragover', (e) => {
 });
 window.addEventListener('dragleave', hideDropHint);
 window.addEventListener('dragend', hideDropHint);
-window.addEventListener('drop', (e) => {
+window.addEventListener('drop', async (e) => {
   e.preventDefault();
   hideDropHint();
   const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/') || /\.(pproj|hei[cf])$/i.test(f.name));
   if (!files.length) return;
-  if (!project) loadImageFile(files[0], 'replace');
-  else if (files.length === 1) loadImageFile(files[0], resolveImportMode(true));
-  else files.forEach((f) => loadImageFile(f, 'layer'));
+  if (files.length === 1 && !project) await openInNewTab(files[0]);
+  else await openFilesAsTabs(files);
 });
 
 window.addEventListener('paste', (e) => {
@@ -1435,7 +1577,7 @@ window.addEventListener('paste', (e) => {
     return;
   }
   const file = items[0].getAsFile();
-  if (file) loadImageFile(file, project ? 'layer' : 'replace');
+  if (file) project ? loadImageFile(file, 'layer') : openInNewTab(file);
 });
 
 document.addEventListener('keydown', (e) => {
@@ -1472,6 +1614,7 @@ document.addEventListener('keydown', (e) => {
 /* ---------- boot ---------- */
 
 newProject(1200, 800, 'white');
+pushNewDoc('Sans titre');
 fitView();
 updateOptGroups();
 setStatus('Ouvrez une image (Ouvrir, glisser-déposer ou Ctrl+V) pour commencer.');
