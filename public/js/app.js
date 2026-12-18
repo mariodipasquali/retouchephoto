@@ -1,5 +1,5 @@
-import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.48';
-import { createToolController } from './tools.js?v=1.0.48';
+import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.49';
+import { createToolController } from './tools.js?v=1.0.49';
 
 const $ = (id) => document.getElementById(id);
 const view = $('view');
@@ -640,11 +640,11 @@ async function loadImageFile(file, mode) {
       } catch (e2) {
         setStatus(window.heic2any
           ? `HEIC « ${file.name} » illisible : format non pris en charge (photo 10 bits/HDR ou fichier corrompu).`
-          : `Décodeur HEIC non chargé — rechargez la page (Ctrl+Maj+R) et réessayez.`);
+          : `Décodeur HEIC non chargé — rechargez la page (Ctrl+Maj+R) et réessayez.`, true);
         return;
       }
     } else {
-      setStatus(`Image « ${file.name} » illisible.`);
+      setStatus(`Image « ${file.name} » illisible.`, true);
       return;
     }
   }
@@ -1015,10 +1015,10 @@ async function loadProjectFile(file, mode) {
 
 /* ---------- misc UI ---------- */
 
-function setStatus(msg) {
+function setStatus(msg, sticky) {
   $('status-msg').textContent = msg;
   clearTimeout(setStatus._t);
-  setStatus._t = setTimeout(() => { $('status-msg').textContent = ''; }, 5000);
+  if (!sticky) setStatus._t = setTimeout(() => { $('status-msg').textContent = ''; }, 5000);
 }
 
 const TOOL_LABELS = {
