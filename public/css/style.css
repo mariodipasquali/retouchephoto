@@ -294,3 +294,4 @@ dialog label { display: flex; align-items: center; justify-content: space-betwee
 dialog .save-size { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0; color: var(--text-dim); font-size: 12px; }
 dialog .save-size span { font-variant-numeric: tabular-nums; }
 dialog .btn-row { justify-content: flex-start; margin-top: 16px; flex-direction: row-reverse; }
+dialog .confirm-msg { color: var(--text-dim); margin: 4px 0 8px; max-width: 340px; }

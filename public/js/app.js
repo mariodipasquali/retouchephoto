@@ -1,5 +1,5 @@
-import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.46';
-import { createToolController } from './tools.js?v=1.0.46';
+import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.47';
+import { createToolController } from './tools.js?v=1.0.47';
 
 const $ = (id) => document.getElementById(id);
 const view = $('view');
@@ -209,6 +209,8 @@ function drawShapePreview() {
 
 /* ---------- history ---------- */
 
+let dirty = false;
+
 function snapshot() {
   return {
     width: project.width,
@@ -224,6 +226,7 @@ function snapshot() {
 
 function pushHistory() {
   lastCancelledPreview = null;
+  dirty = true;
   if (tools.getPasteFloat && tools.getPasteFloat()) tools.commitPasteFloat();
   history = history.slice(0, historyIndex + 1);
   history.push(snapshot());
@@ -392,6 +395,7 @@ function newProject(w, h, bg, push = true) {
   if (push) pushHistory();
   syncLayerProps();
   zoomFit();
+  dirty = false;
 }
 
 function cropTo(x, y, w, h) {
@@ -596,6 +600,30 @@ function resolveImportMode(wantsOpen) {
   return confirmOpen() ? 'replace' : 'layer';
 }
 
+const isHeicFile = (f) => /\.(hei[cf])$/i.test(f.name) || f.type === 'image/heic' || f.type === 'image/heif';
+
+let heicLoader = null;
+function loadHeic2any() {
+  if (window.heic2any) return Promise.resolve();
+  if (!heicLoader) {
+    heicLoader = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'js/vendor/heic2any.min.js';
+      s.onload = resolve;
+      s.onerror = () => { heicLoader = null; reject(new Error('heic2any indisponible')); };
+      document.head.appendChild(s);
+    });
+  }
+  return heicLoader;
+}
+
+async function decodeHeic(file) {
+  await loadHeic2any();
+  const out = await window.heic2any({ blob: file, toType: 'image/jpeg', quality: 0.92 });
+  const blob = Array.isArray(out) ? out[0] : out;
+  return decodeImage(blob);
+}
+
 async function loadImageFile(file, mode) {
   if (file.name.toLowerCase().endsWith('.pproj')) {
     await loadProjectFile(file, mode);
@@ -605,8 +633,17 @@ async function loadImageFile(file, mode) {
   try {
     img = await decodeImage(file);
   } catch (e) {
-    setStatus(`Image « ${file.name} » illisible.`);
-    return;
+    if (isHeicFile(file)) {
+      try {
+        img = await decodeHeic(file);
+      } catch (e2) {
+        setStatus(`HEIC « ${file.name} » illisible : décodeur indisponible ou fichier corrompu.`);
+        return;
+      }
+    } else {
+      setStatus(`Image « ${file.name} » illisible.`);
+      return;
+    }
   }
   const { w: iw, h: ih } = imageDims(img);
   const name = file.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Image';
@@ -786,7 +823,29 @@ function baseName(name) { return name.replace(/\.[^.]+$/, ''); }
 
 function afterSave(filename, format) {
   document.title = `PhotoStudio — ${filename}`;
+  dirty = false;
   setStatus(format === 'pproj' ? `Projet enregistré : ${filename}` : `Image enregistrée : ${filename}`);
+}
+
+function closeProject() {
+  if (!project) return;
+  tools.resetForNewProject();
+  project = null;
+  layers = [];
+  activeIndex = -1;
+  history = [];
+  historyIndex = -1;
+  updateUndoButtons();
+  adjustments = defaultAdjustments();
+  syncAdjustmentInputs();
+  sharpenPreviewCanvas = null;
+  fileHandle = null;
+  lastSave = null;
+  dirty = false;
+  document.title = 'PhotoStudio';
+  vctx.clearRect(0, 0, vctx.canvas.width, vctx.canvas.height);
+  updateLayerList();
+  setStatus('Projet fermé.');
 }
 
 async function saveProject() {
@@ -947,6 +1006,7 @@ async function loadProjectFile(file, mode) {
   updateLayerList();
   fitView();
   render();
+  dirty = false;
   setStatus(`Projet « ${file.name} » chargé (${layers.length} calque${layers.length > 1 ? 's' : ''}).`);
 }
 
@@ -1267,6 +1327,29 @@ $('btn-save').addEventListener('click', saveProject);
 $('btn-save-as').addEventListener('click', openSaveDialog);
 $('btn-save-png').addEventListener('click', () => exportImage('image/png'));
 $('btn-save-jpeg').addEventListener('click', () => exportImage('image/jpeg'));
+
+$('btn-close').addEventListener('click', () => {
+  if (!project) { setStatus('Aucun projet ouvert.'); return; }
+  if (!dirty) { closeProject(); return; }
+  $('dlg-close').showModal();
+});
+
+$('dlg-close').addEventListener('close', async () => {
+  const v = $('dlg-close').returnValue;
+  if (v === 'save') {
+    if (!lastSave) { openSaveDialog(); setStatus('Enregistrez le projet (Enregistrer sous…), puis refaites Fermer.'); return; }
+    await saveProject();
+    if (!dirty) closeProject();
+  } else if (v === 'discard') {
+    closeProject();
+  }
+});
+
+window.addEventListener('beforeunload', (e) => {
+  if (!dirty) return;
+  e.preventDefault();
+  e.returnValue = '';
+});
 $('btn-undo').addEventListener('click', undo);
 $('btn-redo').addEventListener('click', redo);
 $('btn-copy').addEventListener('click', copySelection);
@@ -1296,7 +1379,7 @@ window.addEventListener('dragend', hideDropHint);
 window.addEventListener('drop', (e) => {
   e.preventDefault();
   hideDropHint();
-  const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/') || f.name.toLowerCase().endsWith('.pproj'));
+  const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/') || /\.(pproj|hei[cf])$/i.test(f.name));
   if (!files.length) return;
   if (!project) loadImageFile(files[0], 'replace');
   else if (files.length === 1) loadImageFile(files[0], resolveImportMode(true));
