@@ -159,6 +159,47 @@ input[type="color"] { padding: 1px; width: 36px; height: 26px; }
 .hint { color: var(--text-dim); font-size: 12px; }
 
 /* ---------- workspace ---------- */
+#doc-tabs {
+  display: none;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.doc-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 6px 6px 0 0;
+  font-size: 12px;
+  color: var(--text-dim);
+  cursor: pointer;
+  max-width: 220px;
+  min-width: 0;
+}
+.doc-tab.active {
+  background: var(--bg-panel);
+  border-color: var(--accent);
+  color: var(--text);
+}
+.doc-tab-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.doc-tab-close {
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  padding: 0 2px;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+}
+.doc-tab-close:hover { color: var(--danger); }
 #workspace {
   grid-area: work;
   display: flex;
