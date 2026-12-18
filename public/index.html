@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PhotoStudio — Retouche photo en ligne</title>
-  <link rel="stylesheet" href="css/style.css?v=1.0.44">
+  <link rel="stylesheet" href="css/style.css?v=1.0.45">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎨</text></svg>">
 </head>
 <body>
@@ -288,9 +288,11 @@
             <option value="pproj">Projet PhotoStudio (.pproj) — calques conservés</option>
             <option value="png">Image PNG (.png) — aplatie</option>
             <option value="jpeg">Image JPEG (.jpg) — aplatie</option>
+            <option value="ico">Icône Windows (.ico) — aplatie, 16 à 256 px</option>
           </select>
         </label>
         <label id="save-quality-row" hidden>Qualité <input type="range" id="save-quality" min="10" max="100" value="92"> <span id="save-quality-val">92</span>%</label>
+        <div class="save-size" id="save-size-row" hidden>Poids estimé <span id="save-size-val">…</span></div>
         <div class="btn-row">
           <button value="ok" class="primary">Enregistrer</button>
           <button value="cancel">Annuler</button>
@@ -300,6 +302,6 @@
 
     <div id="drop-hint" hidden>Déposez vos images ici</div>
   </div>
-  <script type="module" src="js/app.js?v=1.0.44"></script>
+  <script type="module" src="js/app.js?v=1.0.45"></script>
 </body>
 </html>
