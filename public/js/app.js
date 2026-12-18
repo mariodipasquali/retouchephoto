@@ -1,5 +1,5 @@
-import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.44';
-import { createToolController } from './tools.js?v=1.0.44';
+import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.45';
+import { createToolController } from './tools.js?v=1.0.45';
 
 const $ = (id) => document.getElementById(id);
 const view = $('view');
@@ -651,7 +651,13 @@ function exportImage(type) {
 const supportsFS = typeof window.showSaveFilePicker === 'function';
 let fileHandle = null;
 let lastSave = null;
-const FMT_EXT = { pproj: '.pproj', png: '.png', jpeg: '.jpg' };
+const FMT_EXT = { pproj: '.pproj', png: '.png', jpeg: '.jpg', ico: '.ico' };
+const FMT_META = {
+  pproj: { desc: 'Projet PhotoStudio', mime: 'application/json' },
+  png: { desc: 'Image PNG', mime: 'image/png' },
+  jpeg: { desc: 'Image JPEG', mime: 'image/jpeg' },
+  ico: { desc: 'Icône Windows', mime: 'image/x-icon' },
+};
 
 function bakedLayerCanvas(L) {
   if (!hasAdjustment(adjustments)) return L.canvas;
@@ -693,6 +699,45 @@ function toBlob(canvas, type, quality) {
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('export'))), type, quality));
 }
 
+const ICO_SIZES = [16, 32, 48, 64, 128, 256];
+
+async function icoBlob(srcCanvas) {
+  const entries = [];
+  for (const s of ICO_SIZES) {
+    const c = document.createElement('canvas');
+    c.width = s;
+    c.height = s;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(srcCanvas, 0, 0, s, s);
+    entries.push({ s, blob: await toBlob(c, 'image/png') });
+  }
+  const headerSize = 6 + 16 * entries.length;
+  const dir = new ArrayBuffer(headerSize);
+  const dv = new DataView(dir);
+  dv.setUint16(0, 0, true);
+  dv.setUint16(2, 1, true);
+  dv.setUint16(4, entries.length, true);
+  let offset = headerSize;
+  for (let i = 0; i < entries.length; i++) {
+    const e = entries[i];
+    const o = 6 + 16 * i;
+    dv.setUint8(o, e.s >= 256 ? 0 : e.s);
+    dv.setUint8(o + 1, e.s >= 256 ? 0 : e.s);
+    dv.setUint8(o + 2, 0);
+    dv.setUint8(o + 3, 0);
+    dv.setUint16(o + 4, 1, true);
+    dv.setUint16(o + 6, 32, true);
+    dv.setUint32(o + 8, e.blob.size, true);
+    dv.setUint32(o + 12, offset, true);
+    offset += e.blob.size;
+  }
+  const parts = [new Uint8Array(dir)];
+  for (const e of entries) parts.push(new Uint8Array(await e.blob.arrayBuffer()));
+  return new Blob(parts, { type: 'image/x-icon' });
+}
+
 function serializeProject() {
   return JSON.stringify({
     app: 'photostudio',
@@ -709,6 +754,7 @@ function serializeProject() {
 
 async function projectBlob(format, quality) {
   if (format === 'pproj') return new Blob([serializeProject()], { type: 'application/json' });
+  if (format === 'ico') return icoBlob(compositeCanvas());
   const canvas = compositeCanvas(format === 'jpeg' ? 'image/jpeg' : 'image/png');
   return toBlob(canvas, format === 'jpeg' ? 'image/jpeg' : 'image/png', format === 'jpeg' ? quality / 100 : undefined);
 }
@@ -760,10 +806,7 @@ async function doSaveAs(name, format, quality) {
     try {
       const handle = await window.showSaveFilePicker({
         suggestedName: filename,
-        types: [{
-          description: format === 'pproj' ? 'Projet PhotoStudio' : format === 'png' ? 'Image PNG' : 'Image JPEG',
-          accept: { [format === 'pproj' ? 'application/json' : format === 'png' ? 'image/png' : 'image/jpeg']: [FMT_EXT[format]] },
-        }],
+        types: [{ description: FMT_META[format].desc, accept: { [FMT_META[format].mime]: [FMT_EXT[format]] } }],
       });
       const w = await handle.createWritable();
       await w.write(blob);
@@ -786,6 +829,31 @@ function syncQualityRow() {
   $('save-quality-row').hidden = $('save-format').value !== 'jpeg';
 }
 
+function fmtSize(n) {
+  return n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' Mo' : Math.round(n / 1024) + ' Ko';
+}
+
+let sizeToken = 0;
+let sizeTimer = null;
+
+async function updateSizeEstimate() {
+  const token = ++sizeToken;
+  $('save-size-row').hidden = false;
+  $('save-size-val').textContent = '…';
+  try {
+    const blob = await projectBlob($('save-format').value, Number($('save-quality').value));
+    if (token !== sizeToken) return;
+    $('save-size-val').textContent = fmtSize(blob.size);
+  } catch (e) {
+    if (token === sizeToken) $('save-size-val').textContent = '—';
+  }
+}
+
+function scheduleSizeEstimate() {
+  clearTimeout(sizeTimer);
+  sizeTimer = setTimeout(updateSizeEstimate, 250);
+}
+
 function openSaveDialog() {
   if (!project) return;
   $('save-name').value = lastSave ? lastSave.name.replace(/\.[^.]+$/, '') : `photostudio-${new Date().toISOString().slice(0, 10)}`;
@@ -795,10 +863,11 @@ function openSaveDialog() {
   $('save-quality-val').textContent = q;
   syncQualityRow();
   $('dlg-save').showModal();
+  scheduleSizeEstimate();
 }
 
-$('save-format').addEventListener('change', syncQualityRow);
-$('save-quality').addEventListener('input', () => { $('save-quality-val').textContent = $('save-quality').value; });
+$('save-format').addEventListener('change', () => { syncQualityRow(); scheduleSizeEstimate(); });
+$('save-quality').addEventListener('input', () => { $('save-quality-val').textContent = $('save-quality').value; scheduleSizeEstimate(); });
 
 $('dlg-save').addEventListener('close', () => {
   if ($('dlg-save').returnValue !== 'ok') return;
