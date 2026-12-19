@@ -132,6 +132,7 @@ input[type="color"] { padding: 1px; width: 36px; height: 26px; }
   line-height: 1;
 }
 .tool.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.tool.active svg { stroke: #fff; }
 
 /* ---------- options de l'outil ---------- */
 #tool-options {
