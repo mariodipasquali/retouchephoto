@@ -4,6 +4,25 @@ export function createToolController(deps) {
   const view = document.getElementById('view');
   const overlay = document.getElementById('crop-overlay');
 
+  for (const [name, fx, fy] of [
+    ['nw', 0, 0], ['n', .5, 0], ['ne', 1, 0], ['e', 1, .5],
+    ['se', 1, 1], ['s', .5, 1], ['sw', 0, 1], ['w', 0, .5],
+  ]) {
+    const h = document.createElement('div');
+    h.className = 'crop-handle crop-' + name;
+    h.style.left = (fx * 100) + '%';
+    h.style.top = (fy * 100) + '%';
+    h.addEventListener('pointerdown', (e) => {
+      if (tool !== 'crop' || !cropNorm) return;
+      e.stopPropagation();
+      e.preventDefault();
+      const p = imgPoint(e);
+      dragging = true;
+      cropResize = { h: name, orig: { ...cropNorm }, start: { x: p.x, y: p.y } };
+    });
+    overlay.appendChild(h);
+  }
+
   let tool = 'move';
   let dragging = false;
   let last = null;
@@ -16,6 +35,9 @@ export function createToolController(deps) {
   let selDrag = null;
   let lassoPoints = null;
   let selectionBounds = null;
+  let selResize = null;
+  let cropResize = null;
+  let cropNorm = null;
   let cloneSource = null;
   let cloneOffset = null;
   let cloneSnapshot = null;
@@ -120,8 +142,59 @@ export function createToolController(deps) {
     deps.render();
   }
 
-  function finishSelection() {
+  const SEL_HANDLES = [
+    ['nw', 0, 0, 'nwse-resize'], ['n', .5, 0, 'ns-resize'], ['ne', 1, 0, 'nesw-resize'],
+    ['e', 1, .5, 'ew-resize'], ['se', 1, 1, 'nwse-resize'], ['s', .5, 1, 'ns-resize'],
+    ['sw', 0, 1, 'nesw-resize'], ['w', 0, .5, 'ew-resize'],
+  ];
+
+  function handlePoints(b) {
+    return SEL_HANDLES.map(([name, fx, fy, cur]) => ({ name, cur, x: b.x + b.w * fx, y: b.y + b.h * fy }));
+  }
+
+  function hitSelHandle(p) {
+    if (!selection || selection.type !== 'rect' || !selectionBounds) return null;
+    const t = 9 / deps.getZoom();
+    return handlePoints(selectionBounds).find((h) => Math.abs(p.x - h.x) <= t && Math.abs(p.y - h.y) <= t) || null;
+  }
+
+  function resizeRect(orig, name, p) {
+    let x1 = orig.x, y1 = orig.y, x2 = orig.x + orig.w, y2 = orig.y + orig.h;
+    if (name.includes('w')) x1 = p.x;
+    if (name.includes('e')) x2 = p.x;
+    if (name.includes('n')) y1 = p.y;
+    if (name.includes('s')) y2 = p.y;
+    return { x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1) };
+  }
+
+  function updateSelResize(p) {
+    const r = resizeRect(selResize.orig, selResize.h, p);
+    if (r.w < 1 || r.h < 1) { deps.render(); return; }
+    selectionBounds = { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h) };
     const path = new Path2D();
+    path.rect(r.x, r.y, r.w, r.h);
+    selection = { path, type: 'rect' };
+    deps.render();
+  }
+
+  function updateCropResize(p) {
+    const r = resizeRect(cropResize.orig, cropResize.h, p);
+    cropRect = r;
+    updateCropOverlay();
+  }
+
+  function updateHoverCursor(p) {
+    if (tool === 'marquee' && selection && selection.type === 'rect') {
+      const h = hitSelHandle(p);
+      view.style.cursor = h ? h.cur : 'crosshair';
+    }
+  }
+
+  function getSelectionHandles() {
+    return selection && selection.type === 'rect' && selectionBounds ? handlePoints(selectionBounds) : null;
+  }
+
+  function finishSelection() {    const path = new Path2D();
     selectionBounds = null;
     if (tool === 'marquee' && selDrag) {
       const x = Math.min(selDrag.x0, selDrag.x1), y = Math.min(selDrag.y0, selDrag.y1);
@@ -237,6 +310,14 @@ export function createToolController(deps) {
       cloneTarget = p;
       cloneStamp(p);
     } else if (tool === 'marquee' || tool === 'lasso') {
+      if (tool === 'marquee') {
+        const h = hitSelHandle(p);
+        if (h) {
+          selResize = { h: h.name, orig: { ...selectionBounds }, start: { x: p.x, y: p.y } };
+          view.style.cursor = h.cur;
+          return;
+        }
+      }
       selDrag = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
       lassoPoints = [p];
     } else if (tool === 'gradient') {
@@ -310,7 +391,9 @@ export function createToolController(deps) {
   function onMove(e) {
     const p = imgPoint(e);
     deps.setPointer(p);
-    if (!dragging) return;
+    if (!dragging) { updateHoverCursor(p); return; }
+    if (selResize) { updateSelResize(p); return; }
+    if (cropResize) { updateCropResize(p); return; }
     if (tool === 'pan') {
       deps.panBy(e.clientX - start.x, e.clientY - start.y);
       start = { x: e.clientX, y: e.clientY };
@@ -380,6 +463,8 @@ export function createToolController(deps) {
   function onUp() {
     if (!dragging) return;
     dragging = false;
+    if (selResize) { selResize = null; return; }
+    if (cropResize) { cropResize = null; return; }
     cloneTarget = null;
     if (draggingPaste) {
       draggingPaste = false;
@@ -503,12 +588,13 @@ export function createToolController(deps) {
   }
 
   function updateCropOverlay() {
-    if (!cropRect) { overlay.hidden = true; onCropChange(null); return; }
+    if (!cropRect) { overlay.hidden = true; cropNorm = null; onCropChange(null); return; }
     const x = Math.min(cropRect.x, cropRect.x + cropRect.w);
     const y = Math.min(cropRect.y, cropRect.y + cropRect.h);
     const w = Math.abs(cropRect.w), h = Math.abs(cropRect.h);
-    if (w < 2 || h < 2) { overlay.hidden = true; onCropChange(null); return; }
+    if (w < 2 || h < 2) { overlay.hidden = true; cropNorm = null; onCropChange(null); return; }
     overlay.hidden = false;
+    cropNorm = { x, y, w, h };
     overlay.style.left = x + 'px';
     overlay.style.top = y + 'px';
     overlay.style.width = w + 'px';
@@ -627,6 +713,7 @@ export function createToolController(deps) {
     },
     commitPasteFloat,
     cancelPasteFloat,
+    getSelectionHandles,
     resetForNewProject() {
       cancelCrop();
       textFloat = null;
