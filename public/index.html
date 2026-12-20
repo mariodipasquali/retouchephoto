@@ -11,34 +11,36 @@
   <div id="app">
     <header id="topbar">
       <div class="logo">🎨 PhotoStudio</div>
+      <div class="menu-groups">
       <div class="menu-group">
-        <button id="btn-new" title="Nouveau projet">Nouveau</button>
-        <button id="btn-open" title="Ouvrir une image">Ouvrir</button>
-        <button id="btn-import-layer" title="Importer comme calque">+ Calque image</button>
-        <button id="btn-close" title="Fermer le projet">Fermer</button>
+        <button id="btn-new" title="Nouveau projet"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="M9 15h6"/></svg> Nouveau</button>
+        <button id="btn-open" title="Ouvrir une image"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg> Ouvrir</button>
+        <button id="btn-import-layer" title="Importer comme calque"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4-4-8 8"/></svg> + Calque image</button>
+        <button id="btn-close" title="Fermer le projet"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg> Fermer</button>
         <input type="file" id="file-input" accept="image/*,.pproj,.heic,.heif,image/heic,image/heif" multiple hidden>
       </div>
       <div class="menu-group">
-        <button id="btn-save" title="Enregistrer (Ctrl+S)">💾 Enregistrer</button>
-        <button id="btn-save-as" title="Enregistrer sous… (Ctrl+Maj+S)">Enregistrer sous…</button>
-        <button id="btn-save-png" title="Exporter en PNG">PNG</button>
-        <button id="btn-save-jpeg" title="Exporter en JPEG">JPEG</button>
+        <button id="btn-save" title="Enregistrer (Ctrl+S)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg> Enregistrer</button>
+        <button id="btn-save-as" title="Enregistrer sous… (Ctrl+Maj+S)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/><path d="m14 14 6 6"/></svg> Enregistrer sous…</button>
+        <button id="btn-save-png" title="Exporter en PNG"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><circle cx="10" cy="13" r="1.5"/><path d="m8 19 2-2 2 2 3-3 2 2"/></svg> PNG</button>
+        <button id="btn-save-jpeg" title="Exporter en JPEG"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><circle cx="10" cy="13" r="1.5"/><path d="m8 19 2-2 2 2 3-3 2 2"/></svg> JPEG</button>
       </div>
       <div class="menu-group">
-        <button id="btn-undo" title="Annuler (Ctrl+Z)" disabled>↶</button>
-        <button id="btn-redo" title="Rétablir (Ctrl+Y)" disabled>↷</button>
+        <button id="btn-undo" title="Annuler (Ctrl+Z)" disabled><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
+        <button id="btn-redo" title="Rétablir (Ctrl+Y)" disabled><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></button>
       </div>
       <div class="menu-group">
-        <button id="btn-copy" title="Copier la sélection (Ctrl+C)">⧉ Copier</button>
-        <button id="btn-paste" title="Coller (Ctrl+V)">📋 Coller</button>
-        <button id="btn-resize" title="Redimensionner l'image">Taille</button>
+        <button id="btn-copy" title="Copier la sélection (Ctrl+C)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copier</button>
+        <button id="btn-paste" title="Coller (Ctrl+V)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg> Coller</button>
+        <button id="btn-resize" title="Redimensionner l'image"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg> Taille</button>
+      </div>
       </div>
       <div class="spacer"></div>
       <div class="zoom-group">
         <button id="btn-zoom-out" title="Zoom arrière">−</button>
         <span id="zoom-label">100%</span>
         <button id="btn-zoom-in" title="Zoom avant">+</button>
-        <button id="btn-zoom-fit" title="Zoom ajusté">Ajuster</button>
+        <button id="btn-zoom-fit" title="Zoom ajusté"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/></svg> Ajuster</button>
       </div>
     </header>
 
