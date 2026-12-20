@@ -86,16 +86,25 @@ input[type="color"] { padding: 1px; width: 36px; height: 26px; }
   display: flex;
   align-items: center;
 }
-@media (max-width: 1410px) {
-  .menu-groups { position: static; transform: none; flex: 1; justify-content: center; }
-}
 .menu-group, .zoom-group { display: flex; gap: 5px; align-items: center; }
-#topbar button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; padding: 4px 8px; }
+.zoom-group {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  margin-left: auto;
+}
+#topbar button { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; padding: 4px 6px; font-size: 12px; }
 #topbar button svg { flex: none; }
 .menu-group + .menu-group {
-  margin-left: 8px;
-  padding-left: 12px;
+  margin-left: 6px;
+  padding-left: 10px;
   border-left: 1px solid var(--border);
+}
+@media (max-width: 1470px) {
+  .menu-groups { position: static; transform: none; flex: 1; justify-content: center; margin-right: 200px; }
+  #topbar button { padding: 4px 5px; }
+  .menu-group + .menu-group { margin-left: 4px; padding-left: 6px; border-left: none; }
 }
 .spacer { flex: 1; }
 #zoom-label { min-width: 48px; text-align: center; color: var(--text-dim); }
