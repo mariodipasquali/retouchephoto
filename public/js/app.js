@@ -1,5 +1,5 @@
 import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.49';
-import { createToolController } from './tools.js?v=1.0.58';
+import { createToolController } from './tools.js?v=1.0.59';
 
 const $ = (id) => document.getElementById(id);
 const view = $('view');
@@ -74,6 +74,13 @@ function render() {
     vctx.save();
     vctx.globalAlpha = L.opacity;
     vctx.globalCompositeOperation = L.blend;
+    const rotPreview = i === activeIndex && tools.getActiveTool() === 'rotate' && rotAngle ? rotAngle * Math.PI / 180 : 0;
+    if (rotPreview) {
+      const ccx = L.x + L.canvas.width / 2, ccy = L.y + L.canvas.height / 2;
+      vctx.translate(ccx, ccy);
+      vctx.rotate(rotPreview);
+      vctx.translate(-ccx, -ccy);
+    }
     if (i === activeIndex && preview) {
       vctx.filter = buildFilter({ ...preview, sharpen: 0 });
       vctx.drawImage(preview.sharpen > 0 && sharpenPreviewCanvas ? sharpenPreviewCanvas : L.canvas, L.x, L.y);
@@ -214,12 +221,12 @@ function drawShapePreview() {
     const x = Math.min(s.x0, s.x1), y = Math.min(s.y0, s.y1);
     const w = Math.abs(s.x1 - s.x0), h = Math.abs(s.y1 - s.y0);
     vctx.beginPath();
-    if (s.type === 'rect') vctx.rect(x, y, w, h);
+    if (s.type === 'rect' || s.type === 'square') vctx.rect(x, y, w, h);
     else vctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
     vctx.globalAlpha = 0.5;
-    if (toolOptions.filled) vctx.fill();
+    if (toolOptions.filled || s.type === 'circle' || s.type === 'square') vctx.fill();
     vctx.globalAlpha = 1;
-    vctx.stroke();
+    if (s.type !== 'circle' && s.type !== 'square') vctx.stroke();
   }
   vctx.restore();
 }
@@ -1225,11 +1232,73 @@ const TOOL_LABELS = {
   eraser: 'Gomme', clone: 'Tampon de clonage', fill: 'Pot de peinture',
   gradient: 'Dégradé', eyedropper: 'Pipette', text: 'Texte', line: 'Ligne',
   rect: 'Rectangle', ellipse: 'Ellipse', marquee: 'Sélection rectangulaire',
-  lasso: 'Lasso', crop: 'Recadrage',
+  lasso: 'Lasso', crop: 'Recadrage', rotate: 'Faire pivoter', circle: 'Rond', square: 'Carré',
 };
+
+let rotAngle = 0;
+
+function rotateProject90(dir) {
+  if (!project) return;
+  const W = project.width, H = project.height;
+  for (const L of layers) {
+    const lw = L.canvas.width, lh = L.canvas.height;
+    const c = document.createElement('canvas');
+    c.width = lh;
+    c.height = lw;
+    const cx = c.getContext('2d');
+    if (dir === 1) {
+      cx.translate(lh, 0);
+      cx.rotate(Math.PI / 2);
+    } else {
+      cx.translate(0, lw);
+      cx.rotate(-Math.PI / 2);
+    }
+    cx.drawImage(L.canvas, 0, 0);
+    L.canvas = c;
+    const nx = dir === 1 ? H - (L.y + lh) : L.y;
+    const ny = dir === 1 ? L.x : W - (L.x + lw);
+    L.x = nx;
+    L.y = ny;
+  }
+  project.width = H;
+  project.height = W;
+  pushHistory();
+  zoomFit();
+  setStatus(dir === 1 ? 'Photo pivotée de 90° vers la droite.' : 'Photo pivotée de 90° vers la gauche.');
+}
+
+function bakeLayerRotation(angleDeg) {
+  const L = activeLayer();
+  if (!L || !angleDeg) return;
+  const a = angleDeg * Math.PI / 180;
+  const w = L.canvas.width, h = L.canvas.height;
+  const nw = Math.ceil(Math.abs(w * Math.cos(a)) + Math.abs(h * Math.sin(a)));
+  const nh = Math.ceil(Math.abs(w * Math.sin(a)) + Math.abs(h * Math.cos(a)));
+  const c = document.createElement('canvas');
+  c.width = nw;
+  c.height = nh;
+  const cx = c.getContext('2d');
+  cx.translate(nw / 2, nh / 2);
+  cx.rotate(a);
+  cx.drawImage(L.canvas, -w / 2, -h / 2);
+  const oldCx = L.x + w / 2, oldCy = L.y + h / 2;
+  L.canvas = c;
+  L.x = Math.round(oldCx - nw / 2);
+  L.y = Math.round(oldCy - nh / 2);
+  pushHistory();
+  render();
+  setStatus(`Calque pivoté de ${angleDeg}° (il peut déborder du canevas).`);
+}
+
+function resetRotPreview() {
+  rotAngle = 0;
+  $('rot-angle').value = 0;
+  $('rot-angle-val').textContent = '0';
+}
 
 function updateOptGroups() {
   const tool = tools.getTool();
+  if (tool !== 'rotate' && rotAngle) { resetRotPreview(); render(); }
   document.querySelectorAll('.opt-group').forEach((g) => {
     const names = g.dataset.for.split(',');
     g.classList.toggle('show', names.includes(tool));
@@ -1327,6 +1396,23 @@ bindRange('opt-tolerance', 'opt-tolerance-val', (v) => { toolOptions.tolerance =
 bindRange('opt-stroke', 'opt-stroke-val', (v) => { toolOptions.stroke = v; });
 bindRange('opt-grad-alpha', 'opt-grad-alpha-val', (v) => { toolOptions.alpha = v / 100; syncAlphaSliders(); });
 $('opt-grad-type').addEventListener('change', (e) => { toolOptions.gradientType = e.target.value; });
+
+$('rot-90cw').addEventListener('click', () => rotateProject90(1));
+$('rot-90ccw').addEventListener('click', () => rotateProject90(-1));
+bindRange('rot-angle', 'rot-angle-val', (v) => {
+  rotAngle = v;
+  render();
+});
+$('rot-apply').addEventListener('click', () => {
+  if (!rotAngle) { setStatus('Angle à 0° : rien à appliquer.'); return; }
+  bakeLayerRotation(rotAngle);
+  resetRotPreview();
+  render();
+});
+$('rot-reset').addEventListener('click', () => {
+  resetRotPreview();
+  render();
+});
 $('opt-grad-to').addEventListener('change', (e) => { toolOptions.gradientTo = e.target.value; });
 $('btn-deselect').addEventListener('click', () => tools.clearSelection());
 

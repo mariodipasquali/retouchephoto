@@ -439,7 +439,7 @@ export function createToolController(deps) {
       L.x = layerOrigin.x + Math.round(p.x - start.x);
       L.y = layerOrigin.y + Math.round(p.y - start.y);
       deps.render();
-    } else if (tool === 'line' || tool === 'rect' || tool === 'ellipse') {
+    } else if (tool === 'line' || tool === 'rect' || tool === 'ellipse' || tool === 'circle' || tool === 'square') {
       let x1 = p.x, y1 = p.y;
       if (p.shift && start) {
         if (tool === 'line') {
@@ -474,7 +474,7 @@ export function createToolController(deps) {
     if (tool === 'brush' || tool === 'eraser' || tool === 'pencil' || tool === 'clone' || tool === 'move') {
       deps.pushHistory();
       deps.render();
-    } else if (tool === 'line' || tool === 'rect' || tool === 'ellipse') {
+    } else if (tool === 'line' || tool === 'rect' || tool === 'ellipse' || tool === 'circle' || tool === 'square') {
       bakeShape();
     } else if (tool === 'marquee' || tool === 'lasso') {
       finishSelection();
@@ -506,10 +506,10 @@ export function createToolController(deps) {
         const x = Math.min(x0, x1), y = Math.min(y0, y1);
         const w = Math.abs(x1 - x0), h = Math.abs(y1 - y0);
         ctx.beginPath();
-        if (type === 'rect') ctx.rect(x, y, w, h);
+        if (type === 'rect' || type === 'square') ctx.rect(x, y, w, h);
         else ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
-        if (filled) ctx.fill();
-        ctx.stroke();
+        if (filled || type === 'circle' || type === 'square') ctx.fill();
+        if (type !== 'circle' && type !== 'square') ctx.stroke();
       }
       ctx.restore();
       deps.pushHistory();
@@ -657,7 +657,7 @@ export function createToolController(deps) {
     if (tool === 'text' && textFloat && name !== 'text') commitFloatingText();
     if (pasteFloat && name !== 'move') commitPasteFloat();
     if (tool === 'crop' && name !== 'crop') cancelCrop();
-    if ((tool === 'line' || tool === 'rect' || tool === 'ellipse' || tool === 'gradient') && shapePreview) {
+    if ((tool === 'line' || tool === 'rect' || tool === 'ellipse' || tool === 'circle' || tool === 'square' || tool === 'gradient') && shapePreview) {
       shapePreview = null;
       deps.render();
     }
