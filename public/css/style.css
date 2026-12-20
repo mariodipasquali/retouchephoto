@@ -251,7 +251,7 @@ input[type="color"] { padding: 1px; width: 36px; height: 26px; }
 }
 #crop-overlay {
   position: absolute;
-  border: 10px dashed var(--accent);
+  border: 5px dashed var(--accent);
   pointer-events: none;
 }
 .crop-handle {
