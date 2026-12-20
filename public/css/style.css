@@ -69,6 +69,7 @@ input[type="color"] { padding: 1px; width: 36px; height: 26px; }
 /* ---------- top bar ---------- */
 #topbar {
   grid-area: top;
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -77,9 +78,19 @@ input[type="color"] { padding: 1px; width: 36px; height: 26px; }
   border-bottom: 1px solid var(--border);
 }
 .logo { font-weight: 700; font-size: 26px; margin-right: 12px; white-space: nowrap; }
-.menu-groups { flex: 1; display: flex; align-items: center; justify-content: center; }
+.menu-groups {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+}
+@media (max-width: 1410px) {
+  .menu-groups { position: static; transform: none; flex: 1; justify-content: center; }
+}
 .menu-group, .zoom-group { display: flex; gap: 5px; align-items: center; }
-#topbar button { display: inline-flex; align-items: center; gap: 6px; }
+#topbar button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; padding: 4px 8px; }
 #topbar button svg { flex: none; }
 .menu-group + .menu-group {
   margin-left: 8px;
