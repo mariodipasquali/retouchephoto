@@ -441,7 +441,7 @@ export function createToolController(deps) {
       deps.render();
     } else if (tool === 'line' || tool === 'rect' || tool === 'ellipse' || tool === 'circle' || tool === 'square') {
       let x1 = p.x, y1 = p.y;
-      if (p.shift && start) {
+      if ((p.shift || tool === 'circle' || tool === 'square') && start) {
         if (tool === 'line') {
           const dx = p.x - start.x, dy = p.y - start.y;
           if (Math.abs(dx) > Math.abs(dy)) y1 = start.y; else x1 = start.x;
@@ -508,8 +508,8 @@ export function createToolController(deps) {
         ctx.beginPath();
         if (type === 'rect' || type === 'square') ctx.rect(x, y, w, h);
         else ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
-        if (filled || type === 'circle' || type === 'square') ctx.fill();
-        if (type !== 'circle' && type !== 'square') ctx.stroke();
+        if (filled) ctx.fill();
+        ctx.stroke();
       }
       ctx.restore();
       deps.pushHistory();

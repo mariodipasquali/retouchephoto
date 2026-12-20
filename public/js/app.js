@@ -1,5 +1,5 @@
 import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.49';
-import { createToolController } from './tools.js?v=1.0.59';
+import { createToolController } from './tools.js?v=1.0.60';
 
 const $ = (id) => document.getElementById(id);
 const view = $('view');
@@ -224,9 +224,9 @@ function drawShapePreview() {
     if (s.type === 'rect' || s.type === 'square') vctx.rect(x, y, w, h);
     else vctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
     vctx.globalAlpha = 0.5;
-    if (toolOptions.filled || s.type === 'circle' || s.type === 'square') vctx.fill();
+    if (toolOptions.filled) vctx.fill();
     vctx.globalAlpha = 1;
-    if (s.type !== 'circle' && s.type !== 'square') vctx.stroke();
+    vctx.stroke();
   }
   vctx.restore();
 }
@@ -1232,7 +1232,7 @@ const TOOL_LABELS = {
   eraser: 'Gomme', clone: 'Tampon de clonage', fill: 'Pot de peinture',
   gradient: 'Dégradé', eyedropper: 'Pipette', text: 'Texte', line: 'Ligne',
   rect: 'Rectangle', ellipse: 'Ellipse', marquee: 'Sélection rectangulaire',
-  lasso: 'Lasso', crop: 'Recadrage', rotate: 'Faire pivoter', circle: 'Rond', square: 'Carré',
+  lasso: 'Lasso', crop: 'Recadrage', rotate: 'Faire pivoter', circle: 'Cercle', square: 'Carré',
 };
 
 let rotAngle = 0;
