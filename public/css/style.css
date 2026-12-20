@@ -74,7 +74,7 @@ input[type="color"] { padding: 1px; width: 36px; height: 26px; }
   background: var(--bg-panel);
   border-bottom: 1px solid var(--border);
 }
-.logo { font-weight: 700; margin-right: 12px; white-space: nowrap; }
+.logo { font-weight: 700; font-size: 26px; margin-right: 12px; white-space: nowrap; }
 .menu-group, .zoom-group { display: flex; gap: 5px; align-items: center; }
 .menu-group + .menu-group {
   margin-left: 8px;
@@ -238,6 +238,20 @@ input[type="color"] { padding: 1px; width: 36px; height: 26px; }
   border: 10px dashed var(--accent);
   pointer-events: none;
 }
+.crop-handle {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  background: #fff;
+  border: 1px solid rgba(0,0,0,.8);
+  border-radius: 2px;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+}
+.crop-nw, .crop-se { cursor: nwse-resize; }
+.crop-ne, .crop-sw { cursor: nesw-resize; }
+.crop-n, .crop-s { cursor: ns-resize; }
+.crop-e, .crop-w { cursor: ew-resize; }
 #drop-hint {
   position: fixed;
   top: 50%;

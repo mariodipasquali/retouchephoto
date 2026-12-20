@@ -1,5 +1,5 @@
 import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.49';
-import { createToolController } from './tools.js?v=1.0.49';
+import { createToolController } from './tools.js?v=1.0.58';
 
 const $ = (id) => document.getElementById(id);
 const view = $('view');
@@ -91,6 +91,21 @@ function render() {
     vctx.setLineDash([6 / zoom, 4 / zoom]);
     vctx.strokeStyle = '#ffffff';
     vctx.stroke(sel.path);
+    vctx.restore();
+  }
+  const selHandles = tools.getActiveTool() === 'marquee' ? tools.getSelectionHandles() : null;
+  if (selHandles) {
+    const hs = 4 / zoom;
+    vctx.save();
+    vctx.lineWidth = Math.max(1, 1 / zoom);
+    vctx.strokeStyle = 'rgba(0,0,0,.8)';
+    vctx.fillStyle = '#ffffff';
+    for (const h of selHandles) {
+      vctx.beginPath();
+      vctx.rect(h.x - hs, h.y - hs, hs * 2, hs * 2);
+      vctx.fill();
+      vctx.stroke();
+    }
     vctx.restore();
   }
   const cm = tools.getCloneMarker ? tools.getCloneMarker() : null;
@@ -1102,7 +1117,7 @@ function scheduleSizeEstimate() {
 function openSaveDialog() {
   if (!project) return;
   $('save-name').value = lastSave ? lastSave.name.replace(/\.[^.]+$/, '') : `photostudio-${new Date().toISOString().slice(0, 10)}`;
-  $('save-format').value = lastSave ? lastSave.format : 'pproj';
+  $('save-format').value = lastSave ? lastSave.format : 'jpeg';
   const q = Math.min(100, Math.max(10, Math.round((lastSave && lastSave.quality) || 92)));
   $('save-quality').value = q;
   $('save-quality-val').textContent = q;
