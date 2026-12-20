@@ -52,6 +52,8 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 button.primary:hover { background: var(--accent-hover); }
 button:disabled { opacity: .4; cursor: default; }
 #layer-blend:disabled { opacity: .4; cursor: default; }
+.opt-group .btn-row { display: flex; gap: 6px; }
+.opt-group .btn-row button { flex: 1; }
 
 input, select {
   background: var(--bg-input);
@@ -130,9 +132,23 @@ input[type="color"] { padding: 1px; width: 36px; height: 26px; }
   padding: 2px;
   font-size: 17px;
   line-height: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
 }
+.tool::after {
+  content: attr(data-label);
+  font-size: 9px;
+  line-height: 1;
+  color: var(--text-dim);
+  pointer-events: none;
+}
+.tool.active::after { color: #fff; }
 .tool.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 .tool.active svg { stroke: #fff; }
+.tool.active svg [fill]:not([fill="none"]) { fill: #fff; }
 
 /* ---------- options de l'outil ---------- */
 #tool-options {
