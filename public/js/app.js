@@ -351,6 +351,7 @@ function syncView(skipRender = false) {
   }
   clampPan();
   stage.style.display = '';
+  stage.classList.toggle('pixelated', zoom >= 1);
   stage.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
   $('zoom-label').textContent = Math.round(zoom * 100) + '%';
   $('status-dims').textContent = `${project.width} × ${project.height} px`;
