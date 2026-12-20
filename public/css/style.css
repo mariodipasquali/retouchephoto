@@ -271,7 +271,9 @@ input[type="color"] { padding: 1px; width: 36px; height: 26px; }
   background-position: 0 0, 0 8px, 8px -8px, -8px 0;
   box-shadow: 0 2px 18px rgba(0,0,0,.55);
   touch-action: none;
+  image-rendering: auto;
 }
+#canvas-stage.pixelated #view { image-rendering: pixelated; }
 #crop-overlay {
   position: absolute;
   border: 5px dashed var(--accent);
