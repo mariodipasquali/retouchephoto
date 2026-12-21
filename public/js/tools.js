@@ -665,13 +665,15 @@ export function createToolController(deps) {
 
   function commitFloatingText() {
     if (!textFloat) { deps.setStatus('Aucun texte flottant à valider.'); return; }
+    const L = textFloat.layer;
     const prevActive = textFloat.prevActive;
     textFloat = null;
-    if (prevActive != null && deps.setActiveLayerIndex) deps.setActiveLayerIndex(prevActive);
+    if (deps.commitTextLayer) deps.commitTextLayer(L);
+    else if (prevActive != null && deps.setActiveLayerIndex) deps.setActiveLayerIndex(prevActive);
     deps.pushHistory();
     if (tool === 'text') view.style.cursor = TOOL_CURSORS.text || 'text';
     deps.render();
-    deps.setStatus('Texte validé sur son calque — Annuler (Ctrl+Z) pour revenir.');
+    deps.setStatus('Texte validé et fusionné avec le calque du dessous — Annuler (Ctrl+Z) pour revenir.');
   }
 
   function cancelFloatingText() {
