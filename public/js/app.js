@@ -1,7 +1,7 @@
 import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.49';
 import { createToolController } from './tools.js?v=1.0.73';
 
-const APP_VERSION = '1.0.74';
+const APP_VERSION = '1.0.75';
 const $ = (id) => document.getElementById(id);
 const view = $('view');
 const vctx = view.getContext('2d', { willReadFrequently: true });
@@ -2012,10 +2012,18 @@ window.addEventListener('dragend', hideDropHint);
 window.addEventListener('drop', async (e) => {
   e.preventDefault();
   hideDropHint();
+  let handles = [];
+  const items = [...(e.dataTransfer.items || [])];
+  if (items.length && items[0].getAsFileSystemHandle) {
+    try {
+      handles = (await Promise.all(items.map((i) => i.getAsFileSystemHandle().catch(() => null)))).filter(Boolean);
+    } catch { handles = []; }
+  }
   const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/') || /\.(pproj|hei[cf]|pdf)$/i.test(f.name) || f.type === 'application/pdf');
   if (!files.length) return;
-  if (files.length === 1 && !project) await openInNewTab(files[0]);
-  else await openFilesAsTabs(files);
+  const h = handles.length === 1 && files.length === 1 ? handles[0] : null;
+  if (files.length === 1 && !project) await openInNewTab(files[0], h);
+  else await openFilesAsTabs(files, h);
 });
 
 window.addEventListener('paste', (e) => {
