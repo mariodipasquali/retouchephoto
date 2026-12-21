@@ -1,7 +1,7 @@
 import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.49';
 import { createToolController } from './tools.js?v=1.0.70';
 
-const APP_VERSION = '1.0.68';
+const APP_VERSION = '1.0.71';
 const $ = (id) => document.getElementById(id);
 const view = $('view');
 const vctx = view.getContext('2d', { willReadFrequently: true });
