@@ -1,7 +1,7 @@
 import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.49';
-import { createToolController } from './tools.js?v=1.0.71';
+import { createToolController } from './tools.js?v=1.0.73';
 
-const APP_VERSION = '1.0.71';
+const APP_VERSION = '1.0.73';
 const $ = (id) => document.getElementById(id);
 const view = $('view');
 const vctx = view.getContext('2d', { willReadFrequently: true });
@@ -1612,6 +1612,22 @@ const tools = createToolController({
     activeIndex = Math.max(0, Math.min(activeIndex, layers.length - 1));
     syncLayerProps();
     updateLayerList();
+    render();
+  },
+  commitTextLayer: (L) => {
+    const i = layers.indexOf(L);
+    if (i > 0) {
+      const below = layers[i - 1];
+      below.ctx.save();
+      below.ctx.globalAlpha = L.opacity;
+      below.ctx.globalCompositeOperation = L.blend;
+      below.ctx.drawImage(L.canvas, L.x - below.x, L.y - below.y);
+      below.ctx.restore();
+      layers.splice(i, 1);
+      activeIndex = i - 1;
+      syncLayerProps();
+      updateLayerList();
+    }
     render();
   },
   onToolChanged: (name) => {
