@@ -1,6 +1,7 @@
 import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.49';
 import { createToolController } from './tools.js?v=1.0.60';
 
+const APP_VERSION = '1.0.68';
 const $ = (id) => document.getElementById(id);
 const view = $('view');
 const vctx = view.getContext('2d', { willReadFrequently: true });
@@ -1954,7 +1955,8 @@ document.addEventListener('keydown', (e) => {
 
 stage.style.display = 'none';
 updateOptGroups();
-setStatus('Ouvrez une image (Ouvrir, glisser-déposer ou Ctrl+V) pour commencer.');
+console.info(`PhotoStudio ${APP_VERSION}`);
+setStatus(`PhotoStudio ${APP_VERSION} — Ouvrez une image (Ouvrir, glisser-déposer ou Ctrl+V) pour commencer.`);
 
 window.__ps = () => ({
   zoom, panX, panY,
