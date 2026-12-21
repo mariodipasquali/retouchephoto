@@ -737,6 +737,11 @@ function updateDocTabs() {
 }
 
 async function openInNewTab(file) {
+  if (isPdfFile(file)) {
+    if (activeDoc >= 0) captureDoc();
+    await handlePdfFile(file);
+    return;
+  }
   if (activeDoc >= 0) captureDoc();
   const prevDoc = activeDoc;
   resetLive();
@@ -822,6 +827,10 @@ async function decodeHeic(file) {
 }
 
 async function loadImageFile(file, mode) {
+  if (isPdfFile(file)) {
+    await handlePdfFile(file);
+    return;
+  }
   if (file.name.toLowerCase().endsWith('.pproj')) {
     await loadProjectFile(file, mode);
     return;
@@ -880,17 +889,189 @@ function exportImage(type) {
   }, type, type === 'image/jpeg' ? 0.92 : undefined);
 }
 
+/* ---------- PDF ---------- */
+
+const isPdfFile = (f) => /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
+
+let pdfLibPromise = null;
+function getPdfLib() {
+  if (!pdfLibPromise) {
+    pdfLibPromise = import('./vendor/pdf.min.mjs?v=1.0.66').then((m) => {
+      m.GlobalWorkerOptions.workerSrc = 'js/vendor/pdf.worker.min.mjs?v=1.0.66';
+      return m;
+    });
+  }
+  return pdfLibPromise;
+}
+
+function askPdfMode(name) {
+  return new Promise((resolve) => {
+    const dlg = $('dlg-pdf');
+    $('dlg-pdf-name').textContent = `Que faire avec « ${name} » ?`;
+    const onClose = () => {
+      dlg.removeEventListener('close', onClose);
+      resolve(dlg.returnValue === 'pages' || dlg.returnValue === 'images' ? dlg.returnValue : null);
+    };
+    dlg.addEventListener('close', onClose);
+    dlg.showModal();
+  });
+}
+
+async function handlePdfFile(file) {
+  const mode = await askPdfMode(file.name);
+  if (!mode) return;
+  try {
+    if (mode === 'pages') await importPdfPages(file);
+    else await importPdfImages(file);
+  } catch (e) {
+    setStatus(`PDF « ${file.name} » illisible${e && e.message ? ` (${e.message})` : ''}.`, true);
+  }
+}
+
+function addCanvasAsDoc(cv, name) {
+  if (activeDoc >= 0) captureDoc();
+  resetLive();
+  tools.resetForNewProject();
+  newProject(cv.width, cv.height, 'transparent', false);
+  layers[0].ctx.drawImage(cv, 0, 0);
+  layers[0].name = name;
+  pushHistory();
+  syncLayerProps();
+  pushNewDoc(name);
+}
+
+async function getPdfDoc(file) {
+  const pdfjs = await getPdfLib();
+  const data = new Uint8Array(await file.arrayBuffer());
+  return { pdfjs, doc: await pdfjs.getDocument({ data }).promise };
+}
+
+async function importPdfPages(file) {
+  const name = baseName(file.name).slice(0, 40) || 'PDF';
+  setStatus(`Lecture du PDF « ${file.name} »…`);
+  const { doc } = await getPdfDoc(file);
+  for (let p = 1; p <= doc.numPages; p++) {
+    setStatus(`Import de la page ${p}/${doc.numPages}…`);
+    const page = await doc.getPage(p);
+    const vp = page.getViewport({ scale: 2 });
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(vp.width);
+    cv.height = Math.round(vp.height);
+    await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+    addCanvasAsDoc(cv, doc.numPages > 1 ? `${name} — page ${p}` : name);
+  }
+  fitView();
+  render();
+  setStatus(`PDF « ${file.name} » importé : ${doc.numPages} page(s).`);
+}
+
+function imageXObjectToCanvas(o) {
+  if (!o || !o.width || !o.height) return null;
+  if (o.bitmap) {
+    const cv = document.createElement('canvas');
+    cv.width = o.width;
+    cv.height = o.height;
+    cv.getContext('2d').drawImage(o.bitmap, 0, 0);
+    return cv;
+  }
+  if (!o.data) return null;
+  const { width: w, height: h } = o;
+  const cv = document.createElement('canvas');
+  cv.width = w;
+  cv.height = h;
+  const ctx = cv.getContext('2d');
+  let rgba;
+  if (o.kind === 3) {
+    rgba = new Uint8ClampedArray(o.data.buffer ? o.data.buffer.slice(0) : o.data.slice(0));
+  } else if (o.kind === 2) {
+    const src = o.data;
+    rgba = new Uint8ClampedArray(w * h * 4);
+    for (let i = 0, j = 0; i < src.length; i += 3, j += 4) {
+      rgba[j] = src[i];
+      rgba[j + 1] = src[i + 1];
+      rgba[j + 2] = src[i + 2];
+      rgba[j + 3] = 255;
+    }
+  } else if (o.kind === 1) {
+    const src = o.data;
+    rgba = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) {
+      const inRow = (h - 1 - y) * ((w + 7) >> 3);
+      for (let x = 0; x < w; x++) {
+        const bit = (src[inRow + (x >> 3)] >> (7 - (x & 7))) & 1;
+        const v = bit ? 255 : 0;
+        const j = (y * w + x) * 4;
+        rgba[j] = rgba[j + 1] = rgba[j + 2] = v;
+        rgba[j + 3] = 255;
+      }
+    }
+  } else {
+    return null;
+  }
+  ctx.putImageData(new ImageData(rgba, w, h), 0, 0);
+  return cv;
+}
+
+function waitForPdfObj(objs, key, timeoutMs = 8000) {
+  return new Promise((resolve) => {
+    try {
+      if (objs.has(key)) { resolve(objs.get(key)); return; }
+    } catch (e) { resolve(null); return; }
+    let done = false;
+    const finish = (o) => { if (!done) { done = true; resolve(o || null); } };
+    try {
+      objs.get(key, finish);
+    } catch (e) { finish(null); return; }
+    setTimeout(() => finish(null), timeoutMs);
+  });
+}
+
+async function importPdfImages(file) {
+  const name = baseName(file.name).slice(0, 40) || 'PDF';
+  setStatus(`Recherche d'images dans « ${file.name} »…`);
+  const { pdfjs, doc } = await getPdfDoc(file);
+  let count = 0;
+  for (let p = 1; p <= doc.numPages; p++) {
+    const page = await doc.getPage(p);
+    const opList = await page.getOperatorList();
+    const seen = new Set();
+    for (let i = 0; i < opList.fnArray.length; i++) {
+      const fn = opList.fnArray[i];
+      let obj = null;
+      if (fn === pdfjs.OPS.paintImageXObject) {
+        const key = opList.argsArray[i][0];
+        if (typeof key !== 'string' || seen.has(key)) continue;
+        seen.add(key);
+        obj = await waitForPdfObj(page.objs, key);
+        if (!obj) obj = await waitForPdfObj(page.commonObjs, key, 3000);
+      } else if (fn === pdfjs.OPS.paintInlineImageXObject) {
+        obj = opList.argsArray[i][0];
+      }
+      const cv = imageXObjectToCanvas(obj);
+      if (!cv) continue;
+      count++;
+      setStatus(`Extraction de l'image ${count} (page ${p})…`);
+      addCanvasAsDoc(cv, `${name} — image ${count} (p.${p})`);
+    }
+  }
+  fitView();
+  render();
+  if (count) setStatus(`${count} image(s) extraite(s) de « ${file.name} ».`);
+  else setStatus(`Aucune image incorporée dans « ${file.name} ».`, true);
+}
+
 /* ---------- enregistrement ---------- */
 
 const supportsFS = typeof window.showSaveFilePicker === 'function';
 let fileHandle = null;
 let lastSave = null;
-const FMT_EXT = { pproj: '.pproj', png: '.png', jpeg: '.jpg', ico: '.ico' };
+const FMT_EXT = { pproj: '.pproj', png: '.png', jpeg: '.jpg', ico: '.ico', pdf: '.pdf' };
 const FMT_META = {
   pproj: { desc: 'Projet PhotoStudio', mime: 'application/json' },
   png: { desc: 'Image PNG', mime: 'image/png' },
   jpeg: { desc: 'Image JPEG', mime: 'image/jpeg' },
   ico: { desc: 'Icône Windows', mime: 'image/x-icon' },
+  pdf: { desc: 'Document PDF', mime: 'application/pdf' },
 };
 
 function bakedLayerCanvas(L) {
@@ -986,9 +1167,52 @@ function serializeProject() {
   });
 }
 
+function dataUriToBytes(uri) {
+  const bin = atob(uri.slice(uri.indexOf(',') + 1));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+function pdfBytesFromCanvas(canvas, quality) {
+  const jpegBytes = dataUriToBytes(canvas.toDataURL('image/jpeg', quality));
+  const pxW = canvas.width, pxH = canvas.height;
+  const W = (pxW * 72 / 96).toFixed(2), H = (pxH * 72 / 96).toFixed(2);
+  const enc = (s) => {
+    const b = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i) & 0xff;
+    return b;
+  };
+  const parts = [];
+  let offset = 0;
+  const offsets = [0];
+  const push = (chunk) => { parts.push(chunk); offset += chunk.length; };
+  const addObj = (num, body) => {
+    offsets[num] = offset;
+    push(enc(`${num} 0 obj\n${body}\nendobj\n`));
+  };
+  push(enc('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n'));
+  addObj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  addObj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  addObj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im1 4 0 R >> /ProcSet [/PDF /ImageC] >> /Contents 5 0 R >>`);
+  offsets[4] = offset;
+  push(enc(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${pxW} /Height ${pxH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegBytes.length} >>\nstream\n`));
+  push(jpegBytes);
+  push(enc('\nendstream\nendobj\n'));
+  const content = `q\n${W} 0 0 ${H} 0 0 cm\n/Im1 Do\nQ\n`;
+  addObj(5, `<< /Length ${content.length} >>\nstream\n${content}endstream`);
+  const xrefPos = offset;
+  let xref = 'xref\n0 6\n0000000000 65535 f \n';
+  for (let i = 1; i <= 5; i++) xref += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
+  xref += `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`;
+  push(enc(xref));
+  return new Blob(parts, { type: 'application/pdf' });
+}
+
 async function projectBlob(format, quality) {
   if (format === 'pproj') return new Blob([serializeProject()], { type: 'application/json' });
   if (format === 'ico') return icoBlob(compositeCanvas());
+  if (format === 'pdf') return pdfBytesFromCanvas(compositeCanvas('image/jpeg'), quality / 100);
   const canvas = compositeCanvas(format === 'jpeg' ? 'image/jpeg' : 'image/png');
   return toBlob(canvas, format === 'jpeg' ? 'image/jpeg' : 'image/png', format === 'jpeg' ? quality / 100 : undefined);
 }
@@ -1094,7 +1318,8 @@ async function doSaveAs(name, format, quality) {
 }
 
 function syncQualityRow() {
-  $('save-quality-row').hidden = $('save-format').value !== 'jpeg';
+  const f = $('save-format').value;
+  $('save-quality-row').hidden = f !== 'jpeg' && f !== 'pdf';
 }
 
 function fmtSize(n) {
@@ -1619,6 +1844,12 @@ $('btn-save').addEventListener('click', saveProject);
 $('btn-save-as').addEventListener('click', openSaveDialog);
 $('btn-save-png').addEventListener('click', () => exportImage('image/png'));
 $('btn-save-jpeg').addEventListener('click', () => exportImage('image/jpeg'));
+$('btn-save-pdf').addEventListener('click', async () => {
+  if (!project) return;
+  const blob = await projectBlob('pdf', 92);
+  downloadBlob(blob, `photostudio-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.pdf`);
+  setStatus('PDF exporté.');
+});
 
 $('btn-close').addEventListener('click', () => {
   if (!project) { setStatus('Aucun projet ouvert.'); return; }
