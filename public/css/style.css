@@ -161,9 +161,10 @@ input[type="color"] { padding: 1px; width: 36px; height: 26px; }
   justify-content: center;
   gap: 2px;
 }
+.tool svg { width: 26px; height: 26px; }
 .tool::after {
   content: attr(data-label);
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1;
   color: var(--text-dim);
   pointer-events: none;
