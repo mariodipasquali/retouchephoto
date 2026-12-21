@@ -456,11 +456,12 @@ export function createToolController(deps) {
         dragging = false;
         return;
       }
+      const prevActive = deps.getActiveLayerIndex ? deps.getActiveLayerIndex() : null;
       const L = deps.createTextLayer ? deps.createTextLayer(`Texte — ${opts().text.slice(0, 24)}`) : null;
       if (!L) return;
       L.x = Math.round(p.x - L.canvas.width / 2);
       L.y = Math.round(p.y - L.canvas.height / 2);
-      textFloat = { layer: L, w: 0, h: 0 };
+      textFloat = { layer: L, w: 0, h: 0, prevActive };
       drawFloatText();
       view.style.cursor = 'move';
       deps.render();
@@ -664,7 +665,9 @@ export function createToolController(deps) {
 
   function commitFloatingText() {
     if (!textFloat) { deps.setStatus('Aucun texte flottant à valider.'); return; }
+    const prevActive = textFloat.prevActive;
     textFloat = null;
+    if (prevActive != null && deps.setActiveLayerIndex) deps.setActiveLayerIndex(prevActive);
     deps.pushHistory();
     if (tool === 'text') view.style.cursor = TOOL_CURSORS.text || 'text';
     deps.render();
