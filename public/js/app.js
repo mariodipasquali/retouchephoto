@@ -1903,7 +1903,7 @@ window.addEventListener('dragend', hideDropHint);
 window.addEventListener('drop', async (e) => {
   e.preventDefault();
   hideDropHint();
-  const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/') || /\.(pproj|hei[cf])$/i.test(f.name));
+  const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/') || /\.(pproj|hei[cf]|pdf)$/i.test(f.name) || f.type === 'application/pdf');
   if (!files.length) return;
   if (files.length === 1 && !project) await openInNewTab(files[0]);
   else await openFilesAsTabs(files);
