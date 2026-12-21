@@ -1,7 +1,7 @@
 import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.49';
 import { createToolController } from './tools.js?v=1.0.73';
 
-const APP_VERSION = '1.0.73';
+const APP_VERSION = '1.0.74';
 const $ = (id) => document.getElementById(id);
 const view = $('view');
 const vctx = view.getContext('2d', { willReadFrequently: true });
@@ -445,6 +445,8 @@ function newProject(w, h, bg, push = true) {
   sharpenPreviewCanvas = null;
   fileHandle = null;
   lastSave = null;
+  openHandle = null;
+  openName = null;
   document.title = 'PhotoStudio — Sans titre';
   adjustments = defaultAdjustments();
   syncAdjustmentInputs();
@@ -672,6 +674,8 @@ function captureDoc() {
   d.dirty = dirty;
   d.fileHandle = fileHandle;
   d.lastSave = lastSave;
+  d.openHandle = openHandle;
+  d.openName = openName;
   d.title = document.title;
 }
 
@@ -693,7 +697,7 @@ function resetLive() {
 function pushNewDoc(name) {
   docs.push({
     name, project, layers, activeIndex, history, historyIndex, adjustments,
-    zoom, panX, panY, dirty, fileHandle, lastSave, title: document.title,
+    zoom, panX, panY, dirty, fileHandle, lastSave, openHandle, openName, title: document.title,
   });
   activeDoc = docs.length - 1;
   updateDocTabs();
@@ -714,6 +718,8 @@ function restoreFromDoc(i) {
   dirty = d.dirty;
   fileHandle = d.fileHandle;
   lastSave = d.lastSave;
+  openHandle = d.openHandle || null;
+  openName = d.openName || null;
   sharpenPreviewCanvas = null;
   clearTimeout(sharpenTimer);
   sharpenTimer = null;
@@ -763,7 +769,7 @@ function updateDocTabs() {
   });
 }
 
-async function openInNewTab(file) {
+async function openInNewTab(file, handle) {
   if (isPdfFile(file)) {
     if (activeDoc >= 0) captureDoc();
     await handlePdfFile(file);
@@ -784,11 +790,13 @@ async function openInNewTab(file) {
     if (prevDoc >= 0) restoreFromDoc(prevDoc);
     return;
   }
+  openHandle = handle || null;
+  openName = file.name;
   pushNewDoc(baseName(file.name));
 }
 
-async function openFilesAsTabs(files) {
-  for (const f of files) await openInNewTab(f);
+async function openFilesAsTabs(files, handle) {
+  for (let i = 0; i < files.length; i++) await openInNewTab(files[i], i === 0 ? handle : null);
 }
 
 const isHeicFile = (f) => /\.(hei[cf])$/i.test(f.name) || f.type === 'image/heic' || f.type === 'image/heif';
@@ -1092,6 +1100,8 @@ async function importPdfImages(file) {
 const supportsFS = typeof window.showSaveFilePicker === 'function';
 let fileHandle = null;
 let lastSave = null;
+let openHandle = null;
+let openName = null;
 const FMT_EXT = { pproj: '.pproj', png: '.png', jpeg: '.jpg', ico: '.ico', pdf: '.pdf' };
 const FMT_META = {
   pproj: { desc: 'Projet PhotoStudio', mime: 'application/json' },
@@ -1310,11 +1320,41 @@ function closeProject() {
 
 async function saveProject() {
   if (!project) return;
-  if (!fileHandle && !lastSave) { openSaveDialog(); return; }
-  const { name, format, quality } = lastSave;
-  const blob = await projectBlob(format, quality);
-  await writeBlob(blob, name);
-  afterSave(name, format);
+  if (fileHandle && lastSave) {
+    const { name, format, quality } = lastSave;
+    const blob = await projectBlob(format, quality);
+    await writeBlob(blob, name);
+    afterSave(name, format);
+    return;
+  }
+  if (openHandle) { askOverwriteOriginal(); return; }
+  openSaveDialog();
+}
+
+function askOverwriteOriginal() {
+  $('overwrite-msg').textContent = `Écraser le fichier d'origine « ${openName} » ? (Choisissez « Enregistrer sous… » pour conserver l'original et créer une copie.)`;
+  $('dlg-overwrite').showModal();
+}
+
+async function overwriteOriginal() {
+  try {
+    let perm = await openHandle.queryPermission({ mode: 'readwrite' });
+    if (perm !== 'granted') perm = await openHandle.requestPermission({ mode: 'readwrite' });
+    if (perm !== 'granted') { openSaveDialog(); return; }
+    const m = (openName || '').match(/\.([^.]+)$/);
+    const ext = m ? m[1].toLowerCase() : '';
+    const format = (ext === 'jpg' || ext === 'jpeg') ? 'jpeg' : ext === 'pproj' ? 'pproj' : ext === 'ico' ? 'ico' : 'png';
+    const blob = await projectBlob(format, 92);
+    const w = await openHandle.createWritable();
+    await w.write(blob);
+    await w.close();
+    fileHandle = openHandle;
+    lastSave = { name: openName, format, quality: 92 };
+    afterSave(openName, format);
+  } catch (e) {
+    openHandle = null;
+    openSaveDialog();
+  }
 }
 
 async function doSaveAs(name, format, quality) {
@@ -1376,8 +1416,13 @@ function scheduleSizeEstimate() {
 
 function openSaveDialog() {
   if (!project) return;
-  $('save-name').value = lastSave ? lastSave.name.replace(/\.[^.]+$/, '') : `photostudio-${new Date().toISOString().slice(0, 10)}`;
-  $('save-format').value = lastSave ? lastSave.format : 'jpeg';
+  const m = openName && !lastSave ? openName.match(/\.([^.]+)$/) : null;
+  const origFmt = m ? m[1].toLowerCase() : '';
+  $('save-name').value = lastSave ? lastSave.name.replace(/\.[^.]+$/, '')
+    : openName ? baseName(openName)
+    : `photostudio-${new Date().toISOString().slice(0, 10)}`;
+  $('save-format').value = lastSave ? lastSave.format
+    : (origFmt === 'png' || origFmt === 'pproj' || origFmt === 'ico' || origFmt === 'pdf') ? origFmt : 'jpeg';
   const q = Math.min(100, Math.max(10, Math.round((lastSave && lastSave.quality) || 92)));
   $('save-quality').value = q;
   $('save-quality-val').textContent = q;
@@ -1880,7 +1925,20 @@ $('dlg-resize').addEventListener('close', () => {
   setStatus(`Redimensionné en ${w} × ${h} px.`);
 });
 
-$('btn-open').addEventListener('click', () => { $('file-input').dataset.mode = 'open'; $('file-input').click(); });
+$('btn-open').addEventListener('click', async () => {
+  if (typeof window.showOpenFilePicker === 'function') {
+    try {
+      const handles = await window.showOpenFilePicker({ multiple: true });
+      const files = await Promise.all(handles.map((h) => h.getFile()));
+      await openFilesAsTabs(files, handles.length === 1 ? handles[0] : null);
+      return;
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+    }
+  }
+  $('file-input').dataset.mode = 'open';
+  $('file-input').click();
+});
 $('btn-import-layer').addEventListener('click', () => { $('file-input').dataset.mode = 'layer'; $('file-input').click(); });
 $('file-input').addEventListener('change', async (e) => {
   const files = [...e.target.files];
