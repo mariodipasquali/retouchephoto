@@ -29,6 +29,9 @@ export function createToolController(deps) {
   let start = null;
   let layerOrigin = null;
   let shapePreview = null;
+  let shapePending = false;
+  let shapeDrag = null;
+  const SHAPE_TOOLS = ['line', 'rect', 'ellipse', 'circle', 'square'];
   let cropRect = null;
   let onCropChange = () => {};
   let selection = null;
@@ -158,6 +161,66 @@ export function createToolController(deps) {
     return handlePoints(selectionBounds).find((h) => Math.abs(p.x - h.x) <= t && Math.abs(p.y - h.y) <= t) || null;
   }
 
+  function shapeBounds() {
+    const x = Math.min(shapePreview.x0, shapePreview.x1), y = Math.min(shapePreview.y0, shapePreview.y1);
+    return { x, y, w: Math.abs(shapePreview.x1 - shapePreview.x0), h: Math.abs(shapePreview.y1 - shapePreview.y0) };
+  }
+
+  function getShapeHandles() {
+    if (!shapePreview || !shapePending) return null;
+    if (shapePreview.type === 'line') {
+      return [
+        { name: 'p0', cur: 'move', x: shapePreview.x0, y: shapePreview.y0 },
+        { name: 'p1', cur: 'move', x: shapePreview.x1, y: shapePreview.y1 },
+      ];
+    }
+    return handlePoints(shapeBounds());
+  }
+
+  function hitShapeHandle(p) {
+    const hs = getShapeHandles();
+    if (!hs) return null;
+    const t = 9 / deps.getZoom();
+    return hs.find((h) => Math.abs(p.x - h.x) <= t && Math.abs(p.y - h.y) <= t) || null;
+  }
+
+  function hitShapeBody(p) {
+    if (!shapePreview || !shapePending || shapePreview.type === 'line') return false;
+    const b = shapeBounds();
+    const t = 4 / deps.getZoom();
+    return p.x >= b.x - t && p.x <= b.x + b.w + t && p.y >= b.y - t && p.y <= b.y + b.h + t;
+  }
+
+  function updateShapeDrag(p) {
+    const o = shapeDrag;
+    if (o.mode === 'move') {
+      const dx = p.x - o.start.x, dy = p.y - o.start.y;
+      shapePreview = { ...o.orig, x0: o.orig.x0 + dx, y0: o.orig.y0 + dy, x1: o.orig.x1 + dx, y1: o.orig.y1 + dy };
+      deps.render();
+      return;
+    }
+    if (o.orig.type === 'line') {
+      shapePreview = o.h === 'p0' ? { ...o.orig, x0: p.x, y0: p.y } : { ...o.orig, x1: p.x, y1: p.y };
+      deps.render();
+      return;
+    }
+    const bx = Math.min(o.orig.x0, o.orig.x1), by = Math.min(o.orig.y0, o.orig.y1);
+    const bw = Math.abs(o.orig.x1 - o.orig.x0), bh = Math.abs(o.orig.y1 - o.orig.y0);
+    let x1 = bx, y1 = by, x2 = bx + bw, y2 = by + bh;
+    if (o.h.includes('w')) x1 = p.x;
+    if (o.h.includes('e')) x2 = p.x;
+    if (o.h.includes('n')) y1 = p.y;
+    if (o.h.includes('s')) y2 = p.y;
+    if (o.orig.type === 'circle' || o.orig.type === 'square') {
+      const cx = bx + bw / 2, cy = by + bh / 2;
+      const r = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1)) / 2;
+      x1 = cx - r; x2 = cx + r; y1 = cy - r; y2 = cy + r;
+    }
+    if (x2 - x1 < 1 || y2 - y1 < 1) { deps.render(); return; }
+    shapePreview = { ...o.orig, x0: x1, y0: y1, x1: x2, y1: y2 };
+    deps.render();
+  }
+
   function resizeRect(orig, name, p) {
     let x1 = orig.x, y1 = orig.y, x2 = orig.x + orig.w, y2 = orig.y + orig.h;
     if (name.includes('w')) x1 = p.x;
@@ -187,6 +250,9 @@ export function createToolController(deps) {
     if (tool === 'marquee' && selection && selection.type === 'rect') {
       const h = hitSelHandle(p);
       view.style.cursor = h ? h.cur : 'crosshair';
+    } else if (shapePending && SHAPE_TOOLS.includes(tool)) {
+      const h = hitShapeHandle(p);
+      view.style.cursor = h ? h.cur : (hitShapeBody(p) ? 'move' : 'crosshair');
     }
   }
 
@@ -291,6 +357,24 @@ export function createToolController(deps) {
     start = p;
     last = null;
 
+    if (SHAPE_TOOLS.includes(tool)) {
+      if (shapePending) {
+        const h = hitShapeHandle(p);
+        if (h) {
+          shapeDrag = { mode: 'resize', h: h.name, orig: { ...shapePreview }, start: p };
+          return;
+        }
+        if (hitShapeBody(p)) {
+          shapeDrag = { mode: 'move', orig: { ...shapePreview }, start: p };
+          return;
+        }
+        bakeShape();
+      }
+      shapePending = false;
+      shapeDrag = null;
+      return;
+    }
+
     if (tool === 'brush' || tool === 'eraser' || tool === 'pencil') {
       strokeTo(p);
     } else if (tool === 'clone') {
@@ -394,6 +478,7 @@ export function createToolController(deps) {
     if (!dragging) { updateHoverCursor(p); return; }
     if (selResize) { updateSelResize(p); return; }
     if (cropResize) { updateCropResize(p); return; }
+    if (shapeDrag) { updateShapeDrag(p); return; }
     if (tool === 'pan') {
       deps.panBy(e.clientX - start.x, e.clientY - start.y);
       start = { x: e.clientX, y: e.clientY };
@@ -474,8 +559,15 @@ export function createToolController(deps) {
     if (tool === 'brush' || tool === 'eraser' || tool === 'pencil' || tool === 'clone' || tool === 'move') {
       deps.pushHistory();
       deps.render();
-    } else if (tool === 'line' || tool === 'rect' || tool === 'ellipse' || tool === 'circle' || tool === 'square') {
-      bakeShape();
+    } else if (SHAPE_TOOLS.includes(tool)) {
+      if (shapeDrag) {
+        shapeDrag = null;
+        view.style.cursor = 'crosshair';
+      } else {
+        shapePending = true;
+        deps.setStatus('Forme en attente : poignées pour redimensionner, glissez-la pour la déplacer, Entrée ou double-clic pour valider, Échap pour annuler.');
+      }
+      deps.render();
     } else if (tool === 'marquee' || tool === 'lasso') {
       finishSelection();
     } else if (tool === 'gradient') {
@@ -515,6 +607,8 @@ export function createToolController(deps) {
       deps.pushHistory();
     }
     shapePreview = null;
+    shapePending = false;
+    shapeDrag = null;
     deps.render();
   }
 
@@ -619,10 +713,11 @@ export function createToolController(deps) {
   view.addEventListener('pointerdown', onDown);
   window.addEventListener('pointermove', onMove);
   window.addEventListener('pointerup', onUp);
-  view.addEventListener('dblclick', () => { if (tool === 'crop') applyCrop(); });
+  view.addEventListener('dblclick', () => { if (tool === 'crop') applyCrop(); else if (SHAPE_TOOLS.includes(tool) && shapePending) bakeShape(); });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       if (pasteFloat) { cancelPasteFloat(); return; }
+      if (shapePending && SHAPE_TOOLS.includes(tool)) { shapePreview = null; shapePending = false; deps.render(); return; }
       if (tool === 'text' && textFloat) { cancelFloatingText(); return; }
       if (tool === 'crop') cancelCrop();
       else if (tool === 'marquee' || tool === 'lasso') {
@@ -633,7 +728,8 @@ export function createToolController(deps) {
       return;
     }
     if (e.key === 'Enter') {
-      if (tool === 'crop') { e.preventDefault(); applyCrop(); }
+      if (shapePending && SHAPE_TOOLS.includes(tool)) { e.preventDefault(); bakeShape(); }
+      else if (tool === 'crop') { e.preventDefault(); applyCrop(); }
       else if (pasteFloat) { e.preventDefault(); commitPasteFloat(); }
       else if (tool === 'text' && textFloat) { e.preventDefault(); commitFloatingText(); }
       return;
@@ -659,6 +755,8 @@ export function createToolController(deps) {
     if (tool === 'crop' && name !== 'crop') cancelCrop();
     if ((tool === 'line' || tool === 'rect' || tool === 'ellipse' || tool === 'circle' || tool === 'square' || tool === 'gradient') && shapePreview) {
       shapePreview = null;
+      shapePending = false;
+      shapeDrag = null;
       deps.render();
     }
     if ((tool === 'marquee' || tool === 'lasso') && (selDrag || lassoPoints)) {
@@ -683,6 +781,8 @@ export function createToolController(deps) {
   return {
     getTool: () => tool,
     getShapePreview: () => shapePreview,
+    getShapePending: () => shapePending && SHAPE_TOOLS.includes(tool),
+    getShapeHandles,
     getCloneMarker: () => (tool === 'clone' && dragging && cloneSource && cloneOffset && cloneTarget)
       ? { x: cloneTarget.x - cloneOffset.dx, y: cloneTarget.y - cloneOffset.dy }
       : null,
@@ -728,6 +828,8 @@ export function createToolController(deps) {
       cloneSnapshot = null;
       cloneTarget = null;
       shapePreview = null;
+      shapePending = false;
+      shapeDrag = null;
       deps.render();
     },
     isPanning: () => dragging && tool === 'pan',

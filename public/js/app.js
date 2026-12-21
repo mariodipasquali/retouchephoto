@@ -1,5 +1,5 @@
 import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.49';
-import { createToolController } from './tools.js?v=1.0.60';
+import { createToolController } from './tools.js?v=1.0.70';
 
 const APP_VERSION = '1.0.68';
 const $ = (id) => document.getElementById(id);
@@ -116,6 +116,21 @@ function render() {
     }
     vctx.restore();
   }
+  const shapeHandles = tools.getShapeHandles ? tools.getShapeHandles() : null;
+  if (shapeHandles) {
+    const hs = 4 / zoom;
+    vctx.save();
+    vctx.lineWidth = Math.max(1, 1 / zoom);
+    vctx.strokeStyle = 'rgba(0,0,0,.8)';
+    vctx.fillStyle = '#4f8cff';
+    for (const h of shapeHandles) {
+      vctx.beginPath();
+      vctx.rect(h.x - hs, h.y - hs, hs * 2, hs * 2);
+      vctx.fill();
+      vctx.stroke();
+    }
+    vctx.restore();
+  }
   const cm = tools.getCloneMarker ? tools.getCloneMarker() : null;
   if (cm) {
     const s = 9 / zoom;
@@ -185,6 +200,7 @@ function render() {
 function drawShapePreview() {
   const s = tools.getShapePreview();
   if (!s) return;
+  const pending = tools.getShapePending ? tools.getShapePending() : false;
   if (s.type === 'gradient') {
     const endColor = toolOptions.gradientTo === 'white' ? '#ffffff'
       : toolOptions.gradientTo === 'black' ? '#000000'
@@ -230,6 +246,16 @@ function drawShapePreview() {
     vctx.stroke();
   }
   vctx.restore();
+  if (pending && s.type !== 'line') {
+    const bx = Math.min(s.x0, s.x1), by = Math.min(s.y0, s.y1);
+    const bw = Math.abs(s.x1 - s.x0), bh = Math.abs(s.y1 - s.y0);
+    vctx.save();
+    vctx.lineWidth = Math.max(1, 1 / zoom);
+    vctx.setLineDash([5 / zoom, 4 / zoom]);
+    vctx.strokeStyle = '#4f8cff';
+    vctx.strokeRect(bx - 2 / zoom, by - 2 / zoom, bw + 4 / zoom, bh + 4 / zoom);
+    vctx.restore();
+  }
 }
 
 /* ---------- history ---------- */
@@ -1967,4 +1993,9 @@ window.__ps = () => ({
   transform: stage.style.transform,
   computedTransform: getComputedStyle(stage).transform,
   inner: { w: window.innerWidth, h: window.innerHeight },
+  shape: {
+    preview: tools.getShapePreview ? tools.getShapePreview() : null,
+    pending: tools.getShapePending ? tools.getShapePending() : false,
+    handles: tools.getShapeHandles ? tools.getShapeHandles() : null,
+  },
 });
