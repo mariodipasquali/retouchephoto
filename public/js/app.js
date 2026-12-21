@@ -1,5 +1,5 @@
 import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.49';
-import { createToolController } from './tools.js?v=1.0.70';
+import { createToolController } from './tools.js?v=1.0.71';
 
 const APP_VERSION = '1.0.71';
 const $ = (id) => document.getElementById(id);
@@ -1589,6 +1589,14 @@ const tools = createToolController({
     return L ? { x: L.x, y: L.y } : { x: 0, y: 0 };
   },
   cropTo,
+  getActiveLayerIndex: () => activeIndex,
+  setActiveLayerIndex: (i) => {
+    if (i == null || i < 0 || i >= layers.length) return;
+    activeIndex = i;
+    syncLayerProps();
+    updateLayerList();
+    render();
+  },
   createTextLayer: (name) => {
     const L = new Layer(project.width, project.height, name);
     layers.push(L);
@@ -1993,6 +2001,7 @@ window.__ps = () => ({
   transform: stage.style.transform,
   computedTransform: getComputedStyle(stage).transform,
   inner: { w: window.innerWidth, h: window.innerHeight },
+  activeIndex,
   shape: {
     preview: tools.getShapePreview ? tools.getShapePreview() : null,
     pending: tools.getShapePending ? tools.getShapePending() : false,
