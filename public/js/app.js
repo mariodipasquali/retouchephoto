@@ -1,7 +1,7 @@
 import { buildFilter, hasAdjustment, defaultAdjustments, sharpenLayer, hexToRgba } from './filters.js?v=1.0.49';
 import { createToolController } from './tools.js?v=1.0.73';
 
-const APP_VERSION = '1.0.75';
+const APP_VERSION = '1.0.76';
 const $ = (id) => document.getElementById(id);
 const view = $('view');
 const vctx = view.getContext('2d', { willReadFrequently: true });
@@ -769,7 +769,10 @@ function updateDocTabs() {
   });
 }
 
+const isIconFile = (f) => /\.(exe|dll|ico|scr|cpl)$/i.test(f.name);
+
 async function openInNewTab(file, handle) {
+  if (isIconFile(file)) { await handleIconFile(file); return; }
   if (isPdfFile(file)) {
     if (activeDoc >= 0) captureDoc();
     await handlePdfFile(file);
@@ -1439,6 +1442,62 @@ $('dlg-save').addEventListener('close', () => {
   doSaveAs($('save-name').value, $('save-format').value, Number($('save-quality').value));
 });
 
+/* ---------- extraction d'icones (exe/dll/ico) ---------- */
+
+let iconPickerFile = null;
+let iconPickerCanvas = null;
+
+async function handleIconFile(file) {
+  setStatus(`Extraction des icônes de « ${file.name} »…`);
+  let frames = [];
+  try {
+    const mod = await import('./fileicons.js?v=1.0.76');
+    frames = await mod.extractIcons(file);
+  } catch { frames = []; }
+  if (!frames.length) { setStatus(`Aucune icône trouvée dans « ${file.name} ».`, true); return; }
+  iconPickerFile = file;
+  iconPickerCanvas = null;
+  const grid = $('extract-grid');
+  grid.innerHTML = '';
+  for (const cv of frames) {
+    const b = document.createElement('button');
+    b.type = 'submit';
+    b.value = 'ok';
+    b.className = 'extract-item';
+    const c = document.createElement('canvas');
+    c.width = cv.width;
+    c.height = cv.height;
+    c.getContext('2d').drawImage(cv, 0, 0);
+    c.style.width = Math.min(96, cv.width) + 'px';
+    const lbl = document.createElement('span');
+    lbl.textContent = `${cv.width} × ${cv.height}`;
+    b.appendChild(c);
+    b.appendChild(lbl);
+    b.addEventListener('click', () => { iconPickerCanvas = cv; });
+    grid.appendChild(b);
+  }
+  $('extract-info').textContent = `${frames.length} icône(s) trouvée(s) dans « ${file.name} » — cliquez sur celle à ouvrir :`;
+  $('dlg-extract').showModal();
+}
+
+$('dlg-extract').addEventListener('close', () => {
+  if ($('dlg-extract').returnValue !== 'ok' || !iconPickerCanvas) return;
+  const cv = iconPickerCanvas;
+  const fname = iconPickerFile ? iconPickerFile.name : 'icône';
+  if (activeDoc >= 0) captureDoc();
+  resetLive();
+  tools.resetForNewProject();
+  newProject(cv.width, cv.height, 'transparent', false);
+  layers[0].ctx.drawImage(cv, 0, 0);
+  layers[0].name = `${baseName(fname)} ${cv.width}×${cv.height}`;
+  pushHistory();
+  syncLayerProps();
+  pushNewDoc(`${baseName(fname)} ${cv.width}×${cv.height}`);
+  fitView();
+  render();
+  setStatus(`Icône ${cv.width} × ${cv.height} extraite de « ${fname} ».`);
+});
+
 /* ---------- ouverture d'un projet .pproj ---------- */
 
 function loadDataSource(src) {
@@ -2019,7 +2078,7 @@ window.addEventListener('drop', async (e) => {
       handles = (await Promise.all(items.map((i) => i.getAsFileSystemHandle().catch(() => null)))).filter(Boolean);
     } catch { handles = []; }
   }
-  const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/') || /\.(pproj|hei[cf]|pdf)$/i.test(f.name) || f.type === 'application/pdf');
+  const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/') || /\.(pproj|hei[cf]|pdf|exe|dll|scr|cpl|ico)$/i.test(f.name) || f.type === 'application/pdf');
   if (!files.length) return;
   const h = handles.length === 1 && files.length === 1 ? handles[0] : null;
   if (files.length === 1 && !project) await openInNewTab(files[0], h);
